@@ -1,0 +1,17 @@
+.env
+*.db
+*.db-*
+backend/.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+frontend/node_modules/
+frontend/dist/
+data/uploads/*
+data/documents/*
+!data/uploads/.gitkeep
+!data/documents/.gitkeep
+data/.session-secret
+.DS_Store
+.local-logs/
+test-results/

@@ -1,0 +1,78 @@
+{
+  "measured_at": "2026-12-05T07:10:31.578312+00:00",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.9.6",
+  "datasets_processed": 3,
+  "distinct_fixture_schemas": 3,
+  "records_imported": 36,
+  "datasets": [
+    {
+      "file": "synthetic_mgnrega.csv",
+      "original_rows": 12,
+      "valid_rows": 12,
+      "invalid_rows": 0,
+      "total_processing_and_commit_ms": 30.66
+    },
+    {
+      "file": "synthetic_pmay.csv",
+      "original_rows": 12,
+      "valid_rows": 12,
+      "invalid_rows": 0,
+      "total_processing_and_commit_ms": 18.89
+    },
+    {
+      "file": "synthetic_jjm.csv",
+      "original_rows": 12,
+      "valid_rows": 12,
+      "invalid_rows": 0,
+      "total_processing_and_commit_ms": 18.29
+    }
+  ],
+  "schema_mapping": {
+    "correct": 16,
+    "checked": 16,
+    "accuracy_percent": 100.0,
+    "scope": "Manually specified expected target fields on the three synthetic fixtures; not accuracy on arbitrary government datasets."
+  },
+  "overview_api_latency_ms": {
+    "samples": 10,
+    "median": 6.52,
+    "min": 6.31,
+    "max": 17.68,
+    "scope": "In-process FastAPI TestClient, 36 records; not network or load performance."
+  },
+  "assistant_checks": [
+    {
+      "question": "What is the total expenditure?",
+      "expected": 175991550000.0,
+      "passed": true,
+      "llm_used": false
+    },
+    {
+      "question": "What is the budget allocation?",
+      "expected": 234195000000.0,
+      "passed": true,
+      "llm_used": false
+    },
+    {
+      "question": "What is the utilization?",
+      "expected": 75.15,
+      "passed": true,
+      "llm_used": false
+    },
+    {
+      "question": "Which state has highest expenditure?",
+      "expected": "Haryana",
+      "passed": true,
+      "llm_used": false
+    },
+    {
+      "question": "Show expenditure trend",
+      "expected": "2023-24",
+      "passed": true,
+      "llm_used": false
+    }
+  ],
+  "assistant_scope": "Five deterministic structured-answer checks; one uses independent Decimal CSV sums, remaining expected values use the verified overview. No external LLM accuracy claim.",
+  "reference_expenditure_inr": "175991550000.00"
+}

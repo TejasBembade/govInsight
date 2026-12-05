@@ -1,0 +1,71 @@
+{
+  "retrieved_on": "2026-12-05",
+  "demo": [
+    {
+      "file": "synthetic_mgnrega.csv",
+      "scheme": "MGNREGA",
+      "unit": "INR",
+      "rows": 12,
+      "is_demo": true
+    },
+    {
+      "file": "synthetic_pmay.csv",
+      "scheme": "Pradhan Mantri Awas Yojana (PMAY)",
+      "unit": "lakh INR",
+      "rows": 12,
+      "is_demo": true
+    },
+    {
+      "file": "synthetic_jjm.csv",
+      "scheme": "Jal Jeevan Mission",
+      "unit": "crore INR",
+      "rows": 12,
+      "is_demo": true
+    }
+  ],
+  "official": [
+    {
+      "file": "official/official_mgnrega_releases.csv",
+      "original": "official/originals/mgnrega_2289110.html",
+      "source_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2289110&reg=48&lang=2",
+      "scheme": "MGNREGA",
+      "period": "2021-22 through 2025-26",
+      "unit": "crore INR",
+      "rows": 170,
+      "is_demo": false,
+      "limitation": "Central releases only; not allocation or expenditure. Annexure II. Do not mix with other release versions."
+    },
+    {
+      "file": "official/official_pmay_cumulative_houses.csv",
+      "original": "official/originals/pmay_2148477.html",
+      "source_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2148477&reg=3&lang=2",
+      "scheme": "Pradhan Mantri Awas Yojana (PMAY)",
+      "period": "Cumulative as at 2025-06-30, against targets allocated through FY 2023-24",
+      "unit": "count",
+      "rows": 34,
+      "is_demo": false,
+      "limitation": "Reporting label 2025 is a snapshot, not annual achievement; latest metric aggregation. No financial fields. Two states all missing."
+    },
+    {
+      "file": "official/official_jjm_central_finances.csv",
+      "original": "official/originals/jjm_2111861.html",
+      "source_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2111861&reg=48&lang=2",
+      "scheme": "Jal Jeevan Mission",
+      "period": "2024-25 as at 2025-03-12",
+      "unit": "crore INR",
+      "rows": 33,
+      "is_demo": false,
+      "limitation": "Central share only. Expenditure means reported utilization, may include prior balances. ND/NR/dashes preserved as missing."
+    }
+  ],
+  "documents": [
+    {
+      "file": "official/originals/rural_development_budget_2025_26.pdf",
+      "source_url": "https://www.indiabudget.gov.in/budget2025-26/doc/eb/sbe87.pdf",
+      "name": "Department of Rural Development \u2014 Demand 87, Budget 2025-26",
+      "pages": 4,
+      "is_demo": false,
+      "limitation": "BE, RE and actual are different series. Not automatically imported."
+    }
+  ]
+}
