@@ -4,6 +4,7 @@ A compact CSV analytics app. Choose one of three examples or upload a CSV, revie
 
 ## Start
 
+
 Requirements: Node.js 20.19+ or 22+, and Python 3.9–3.12 (3.12 recommended). The pinned data packages do not support Python 3.15.
 
 ```sh
