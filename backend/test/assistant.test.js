@@ -193,6 +193,35 @@ test("unsupported generated numbers fall back to calculated answer", () =>
       generate: async () => "The total is 999999.",
     },
   ));
+test("built-in examples cannot be described as uploaded files", () =>
+  fixture(
+    async ({ post }) => {
+      const r = await post("/assistant", {
+        dataset_id: "sample:pmay",
+        question: "Which state has the highest expenditure?",
+      });
+      assert.equal(r.data.llm_used, false);
+      assert.ok(!r.data.answer.includes("uploaded"));
+      assert.match(r.data.answer, /synthetic/);
+    },
+    {
+      config: { apiKey: "unit-test-placeholder" },
+      generate: async () => "Your uploaded CSV shows 5443200000 INR.",
+    },
+  ));
+test("uploaded files are never assumed to be synthetic", () =>
+  fixture(
+    async ({ upload, post }) => {
+      const f = (await upload("Product,Units\nA,10\nB,20\n")).data;
+      const r = await query(post, f, "What is the total Units?");
+      assert.equal(r.data.llm_used, false);
+      assert.ok(!r.data.answer.includes("synthetic"));
+    },
+    {
+      config: { apiKey: "unit-test-placeholder" },
+      generate: async () => "This synthetic CSV has a total of 30.",
+    },
+  ));
 test("semantic plans are bounded and arbitrary code/columns are rejected", async () => {
   const frame = parseCsv(
     "Period,Area,Funding\n2023,A,10\n2024,A,25\n",
