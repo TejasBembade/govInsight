@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import {createConfig} from './config.js';
 import {openStore} from './storage.js';
+import {createWorkspaceRouter} from './routes.js';
 
 export function createApp(options={}){
  const config=createConfig(options.config);
@@ -12,6 +13,7 @@ export function createApp(options={}){
  app.use(express.json({limit:'64kb'}));
  app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Cache-Control':'no-store'});next();});
  app.get('/api/health',(req,res)=>res.json({status:'ok',llm_configured:Boolean(config.apiKey),runtime:'Node.js / Express',storage:'SQLite'}));
+ app.use('/api/workspace',createWorkspaceRouter(config,store,options));
  app.use((req,res)=>res.status(404).json({detail:'Endpoint not found.'}));
  app.use((err,req,res,next)=>{
   const status=err.status||500;
