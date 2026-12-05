@@ -2,6 +2,24 @@
 
 Updated 5 December 2026. The application now uses **React/Vite + Node.js/Express + SQLite**. The user requested a MERN-style conversion while allowing whichever storage avoids complexity; SQLite replaces MongoDB so there is no extra database service. Python is no longer required to run the app.
 
+## README project guide — 5 December 2026
+
+- Rebuilt README as a complete, navigable explanation of the current project: setup, four screens, built-in datasets, CSV preparation, worked calculations, assistant planning/fallback, prioritized recommendations, architecture, storage/privacy, code structure, configuration, API, verification, troubleshooting and a presentation walkthrough.
+- Checked descriptions against the current implementation, including the newer Suggestions feature. Documented the difference between calculated evidence and model wording, explicit unit conversion, matched-row utilization, private token access and snapshot/reporting-scope limitations.
+- Validated all **28 local file links/heading anchors**, both embedded CSV examples and the JSON assistant plan. The financial example produces 15,000,000 INR allocation, 8,500,000 INR expenditure and 56.67% utilization; the generic example produces 35 Units and mean Score 7 with one missing value.
+- Re-ran the required checks: **65 backend tests passed** and **frontend production build passed** (2,073 modules; 1.95 seconds). Git whitespace checks passed. Browser scenarios and live provider calls were not rerun for this documentation-only task; their earlier results remain recorded below.
+
+## Suggestions improvement — 5 December 2026
+
+- Replaced the single generic regional-comparison card with up to **10 prioritized, deterministic recommendations**. All three synthetic examples now have 10 distinct recommendations; sparse CSVs produce fewer supported checks.
+- Added state-specific large-budget/low-utilization findings, outreach and application-barrier investigation, delivery milestones, regional practice comparisons, release reconciliation, budget-growth checks, persistent underutilization, spending per delivered output, target reporting and beneficiary coverage where the file supports them. Existing missing-value, duplicate, invalid-number and unit checks remain.
+- Every recommendation includes its finding, CSV evidence, category, priority and concrete next step. Monetary evidence displays INR lakh/crore for readability. Awareness is a hypothesis to investigate, never inferred as a proven cause from low utilization.
+- Matched rows drive monetary-stage and output comparisons. Known zero releases remain known; duplicates do not inflate findings. Snapshot recommendations use the latest normalized reporting period, excluding missing-period rows. Persistent-low evidence uses the same periods as its check.
+- Updated the Suggestions tab with numbered cards, source filename, a link to the CSV review and mobile layout improvements. Dataset selection lives in the URL, so deep links and browser navigation retain the selected file. Private upload analysis still requires its token; suggestions need no Gemini key.
+- **Verified: 65 backend tests passed** (46 existing plus 19 recommendation regressions), **4 Chrome scenarios passed** against a temporary database/upload directory, and **frontend production build passed** (2,073 modules; 2.03 seconds). Tests cover all three example recommendation lists, actual private generic/financial uploads, token denial, source isolation, selection, links, mobile overflow and existing assistant/file-format flows. Assistant provider responses remain stubbed in browser tests; this change makes no external model calls. Desktop/mobile screenshots were inspected and Git whitespace checks passed.
+
+The migration verification recorded below is historical; the counts above describe this update. Existing databases and private CSV files were not used for test uploads.
+
 ## Completed
 
 - Preserved the four compact tabs: Overview, Datasets, AI Assistant and Suggestions.
@@ -56,7 +74,7 @@ The application requires no Python, MongoDB service, login or demo import. The o
 
 ## Feature-by-feature Git history
 
-The existing `main` history is preserved. The migration is developed on `feat/node-express-backend`, with actual focused commits:
+The migration was developed on `feat/node-express-backend` and fast-forwarded into `main` at the user's request, preserving the existing history and each focused commit:
 
 1. `6f3795a` — Express/SQLite foundation.
 2. `77b4565` — private CSV upload and unit-aware review.
@@ -65,4 +83,4 @@ The existing `main` history is preserved. The migration is developed on `feat/no
 5. `4d81faa` — Node-only startup and retirement of the Python runtime.
 6. `11277ea` — generated-answer dataset origin safeguard.
 
-Documentation follows in its own commit. No original commit dates or published history have been rewritten.
+Documentation followed in `a74fc63`, with formatting cleanup in `e7cd3fa`. No original commit dates or published history have been rewritten. Later working-tree improvements and the README guide are recorded separately above.

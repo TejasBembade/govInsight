@@ -10,7 +10,7 @@ Three built-in synthetic IDs: `sample:mgnrega`, `sample:pmay`, `sample:jjm`. Pri
 | POST `/uploads` | Multipart field `file`, CSV only | HTTP 201: `{id,tracking_token,name,filename,is_demo:false,row_count,created_at,review}` |
 | POST `/review` | `{dataset_id,tracking_token?}` | Dataset review described below |
 | POST `/overview` | Same selection; `all-examples` also allowed here | Main totals, comparisons, trends and indicators |
-| POST `/suggestions` | Same selection | `{dataset,suggestions}` |
+| POST `/suggestions` | Same selection | `{dataset,suggestions}` with up to 10 prioritized, locally calculated recommendations |
 | POST `/assistant` | Selection plus `{question,history?:[{role,content}]}` | Answer, source and deterministic calculation table |
 
 Examples are explicitly synthetic. Uploads stay private and are not independently verified. File/row limits apply before saving: UTF-8 CSV, 10 MB, 50,000 rows, 150 unique columns by default. One multipart file is accepted. Missing selection returns 422; missing/wrong private token returns 403; invalid reference returns 404; rate/size limits return 429/413.
@@ -26,11 +26,19 @@ Examples are explicitly synthetic. Uploads stay private and are not independentl
   summary,
   financial: {allocation,sanctioned,released,expenditure,utilization,unit,comparable_rows}, // or null
   by_state: [], trend: [], metrics: [], numeric_summary: [], categories: [],
-  suggestions: [{title,detail,priority,evidence}], calculation_note
+  suggestions: [{title,detail,priority,evidence,category,action}], calculation_note
 }
 ```
 
 Monetary fields normalize to INR only with explicit INR/lakh/crore column units. Unknown units remain unspecified. Missing totals remain null; exact duplicates are excluded from calculations without rewriting the CSV. Utilization uses matched known expenditure and positive allocation. Percentage metrics use means and recognized cumulative snapshots use the latest period.
+
+## Suggestions
+
+`/suggestions` returns the same recommendations as the authorized dataset review, ranked by priority (`high`, `medium`, `low`) and capped at 10. Each item contains a title, observed pattern or check (`detail`), calculated or structural `evidence`, a `category` and a practical next step (`action`). Rich financial examples support 10 recommendations; smaller files may support fewer. No provider key or external call is required.
+
+State recommendations can identify large allocations with low utilization, investigate outreach or delivery barriers, compare regional practices, and check funding stages or reporting gaps when the CSV supports them. Missing awareness or outcome measures prompt evidence collection, not invented conclusions. Financial comparisons use explicit units and matched rows; unavailable values are never treated as zero. Requests for private uploads require the owner's tracking token.
+
+For recognized cumulative/snapshot files, recommendation calculations use only the latest normalized reporting period; missing-period rows cannot supersede a known period. Data-quality checks still cover the whole file. Persistent-utilization evidence uses the same recognized periods as the check.
 
 ## Overview
 
@@ -46,6 +54,7 @@ Returns `{answer,kind:'dataset',llm_used,notice,sources:[{name,dataset_id}],resu
 
 - `src/routes.js`: request validation, upload/rate limits and API handlers.
 - `src/csv.js`: strict parsing, null-preserving numeric conversion, grouping and profiling.
+- `src/suggestions.js`: bounded, deterministic recommendations using matched evidence and practical actions.
 - `src/workspace.js`: fixed examples and token-protected uploaded CSV resolution.
 - `src/storage.js`: SQLite `workspace_uploads` table and read-only legacy `dataset_submissions` lookup.
 - `src/assistant.js` / `src/provider.js`: bounded plans, deterministic execution and optional Gemini REST calls.

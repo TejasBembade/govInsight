@@ -10,6 +10,7 @@ Current product scope (user simplification request, supersedes the original broa
 - Preserve missing values; never guess currency units or invent government data. Store money in INR. Keep allocation, sanction, release, and expenditure distinct.
 - Store scheme-specific metrics in long format. Analytics use approved active datasets only, scoped separately to demo/official data.
 - LLM suggestions are validated, optional, and never executed as code or SQL. Use deterministic calculations and sanitized metadata.
+- The Suggestions tab gives up to 10 prioritized CSV-grounded recommendations with evidence and next steps. Low utilization may prompt an outreach investigation but never proves low awareness. Return fewer recommendations when the CSV supports fewer; keep private suggestions token-protected.
 - All administrator mutations require authentication. Validate uploads, limits, source URLs, and mappings. Prevent duplicate and overlapping imports.
 - Use environment variables for credentials and keys. Do not commit uploads, databases, virtual environments, or secrets.
 - Run `npm --prefix backend test` and `npm --prefix frontend run build` after changes. Run the existing Playwright scenarios for API/UI integration changes. Report actual checks and limitations honestly.

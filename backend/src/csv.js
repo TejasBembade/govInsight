@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { TextDecoder } from "node:util";
 import { ApiError } from "./errors.js";
+import { buildSuggestions } from "./suggestions.js";
 
 export const MONEY = ["allocation", "sanctioned", "released", "expenditure"];
 export const sensitive =
@@ -467,14 +468,24 @@ export function reviewFrame(frame, metadata, config) {
     normalize(metadata.filename + " " + (metadata.description || "")),
   );
   const latest = year
-    ? [...new Set(indexes.map((i) => frame.rows[i][year]))].sort().at(-1)
+    ? [
+        ...new Set(
+          indexes
+            .map((i) => normalizedYear(frame.rows[i][year]))
+            .filter((value) => !missing(value)),
+        ),
+      ]
+        .sort()
+        .at(-1)
     : null;
   const metrics = [...numeric.info]
     .filter(([, v]) => !v.financial)
     .map(([column, v]) => {
       const selected =
         snapshot && year
-          ? indexes.filter((i) => frame.rows[i][year] === latest)
+          ? indexes.filter(
+              (i) => normalizedYear(frame.rows[i][year]) === latest,
+            )
           : indexes;
       const series = selected.map((i) => numeric.values.get(column)[i]);
       return {
@@ -507,77 +518,29 @@ export function reviewFrame(frame, metadata, config) {
       });
     if (categories.length >= 4) break;
   }
-  const suggestions = [];
-  const add = (title, detail, evidence, priority = "medium") =>
-    suggestions.push({ title, detail, evidence, priority });
-  if (missingCells)
-    add(
-      "Complete missing entries",
-      "Check the original source for missing values. Keep unavailable amounts blank instead of inventing replacements.",
-      `${missingCells} missing cells: ${columns
-        .filter((c) => c.missing)
-        .map((c) => c.name)
-        .join(", ")}.`,
-    );
-  if (duplicateRows)
-    add(
-      "Check repeated records",
-      "Confirm whether repeated rows are accidental. Exact duplicates are excluded from totals; the original CSV is unchanged.",
-      `${duplicateRows} exact duplicate rows.`,
-    );
-  if (invalid)
-    add(
-      "Correct invalid numbers",
-      "Review malformed numbers, negative financial values and nonfinite amounts before relying on totals.",
-      `${invalid} numeric values are unusable.`,
-      "high",
-    );
-  if (unspecified.length)
-    add(
-      "Specify financial units",
-      "Add INR, lakh or crore to the relevant headings using the source definition, then upload the corrected CSV.",
-      unspecified.join(", "),
-      "high",
-    );
-  if (financial?.utilization != null) {
-    if (financial.utilization < config.lowUtilization)
-      add(
-        "Review low fund utilization",
-        "Check reporting completeness, release timing and delivery schedules. This ratio alone does not prove poor performance.",
-        `${financial.utilization.toFixed(2)}% across ${financial.comparable_rows} comparable rows.`,
-      );
-    if (financial.utilization > 100)
-      add(
-        "Reconcile expenditure above allocation",
-        "Check prior balances, allocation definitions and reporting cut-offs.",
-        `${financial.utilization.toFixed(2)}% utilization.`,
-      );
-    const rates = byState
-      .filter((r) => r.utilization != null)
-      .sort((a, b) => a.utilization - b.utilization);
-    if (
-      rates.length >= 2 &&
-      rates.at(-1).utilization - rates[0].utilization >
-        config.disparityThreshold
-    )
-      add(
-        "Compare regional utilization",
-        "Compare reporting dates and local implementation conditions.",
-        `${rates[0].state}: ${rates[0].utilization}%; ${rates.at(-1).state}: ${rates.at(-1).utilization}%.`,
-      );
-  } else if (financial)
-    add(
-      "Add comparable allocation and expenditure",
-      "Utilization needs positive allocation and known expenditure in the same rows, with explicit matching units.",
-      "Comparable pairs: 0.",
-    );
-  if (!suggestions.length)
-    add(
-      "Ready for exploration",
-      "The basic checks found no missing cells, repeated rows or invalid numbers. Explore totals, trends and comparisons; verify source definitions.",
-      `${n} rows and ${frame.columns.length} columns checked.`,
-      "low",
-    );
+  const suggestionIndexes =
+    snapshot && year
+      ? indexes.filter((i) => normalizedYear(frame.rows[i][year]) === latest)
+      : indexes;
+  const suggestions = buildSuggestions({
+    frame,
+    numeric,
+    indexes: suggestionIndexes,
+    columns,
+    financial: snapshot
+      ? finance(frame, numeric, suggestionIndexes)
+      : financial,
+    byState: snapshot
+      ? groupedFinances(frame, numeric, suggestionIndexes, state, "state")
+      : byState,
+    metrics,
+    stateColumn: state,
+    yearColumn: year,
+    snapshot,
+    isMissing: missing,
+    quality: { missingCells, duplicateRows, invalid, unspecified },
+    config,
+  });
   let summary = `${metadata.name} contains ${n} rows and ${frame.columns.length} columns.`;
   if (state)
     summary += ` It covers ${new Set(indexes.map((i) => frame.rows[i][state]).filter((v) => !missing(v))).size} regions.`;

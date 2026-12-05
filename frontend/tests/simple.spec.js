@@ -17,9 +17,29 @@ test('four compact tabs, three one-click reviews, overview and suggestions',asyn
  expect(await page.getByLabel('CSV file').getAttribute('accept')).toContain('.csv');
  await expect(page.locator('input[type="file"]')).toHaveCount(1);
  await page.getByRole('link',{name:'Suggestions',exact:true}).click();
- await expect(page.locator('.suggestion-card').first()).toBeVisible();
- await page.getByLabel('Dataset',{exact:true}).selectOption('sample:pmay');
- await expect(page.locator('.scope-line')).toContainText('PMAY');
+ for(const example of [
+  {id:'sample:mgnrega',name:'MGNREGA',filename:'synthetic_mgnrega.csv',state:'Uttar Pradesh',rate:/55(?:\.0+)?%/},
+  {id:'sample:pmay',name:'PMAY',filename:'synthetic_pmay.csv',state:'Uttar Pradesh',rate:/57(?:\.0+)?%/},
+  {id:'sample:jjm',name:'Jal Jeevan Mission',filename:'synthetic_jjm.csv',state:'Rajasthan',rate:/58(?:\.0+)?%/},
+ ]){
+  const response=await page.request.post('/api/workspace/suggestions',{data:{dataset_id:example.id}});
+  expect(response.status()).toBe(200);
+  const result=await response.json();
+  expect(result.suggestions).toHaveLength(10);
+  expect(new Set(result.suggestions.map(item=>item.title)).size).toBe(10);
+  for(const item of result.suggestions){
+   expect(item.evidence).toBeTruthy();
+   expect(item.action).toBeTruthy();
+  }
+  await page.getByLabel('Dataset',{exact:true}).selectOption(example.id);
+  await expect(page.locator('.scope-line')).toContainText(example.name);
+  await expect(page.locator('.suggestion-card')).toHaveCount(10);
+  await expect(page.getByText('10 recommendations',{exact:false}).first()).toBeVisible();
+  await expect(page.getByText(example.filename,{exact:false}).first()).toBeVisible();
+  await expect(page.locator('.suggestion-card').filter({hasText:example.state}).filter({hasText:example.rate}).first()).toBeVisible();
+  await expect(page.locator('.suggestion-card').filter({hasText:/awareness/i}).first()).toBeVisible();
+  await expect(page.locator('.suggestion-card').first().getByText('Next step',{exact:true})).toBeVisible();
+ }
  await page.getByRole('link',{name:'Overview',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
  await page.getByLabel('Dataset',{exact:true}).selectOption('sample:jjm');
@@ -29,6 +49,11 @@ test('four compact tabs, three one-click reviews, overview and suggestions',asyn
  for(const name of ['Datasets','AI Assistant','Suggestions','Overview']){
   await page.getByRole('link',{name,exact:true}).click();
   await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
+  if(name==='Suggestions'){
+   await expect(page.locator('.suggestion-card')).toHaveCount(10);
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+   await page.screenshot({path:'test-results/simple-suggestions-mobile.png',fullPage:true});
+  }
  }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
  await page.screenshot({path:'test-results/simple-mobile.png',fullPage:true});
@@ -72,7 +97,36 @@ test('CSV upload, immediate private review, dataset-scoped chat and switching',a
  await expect(page.locator('.chat-message.assistant')).not.toContainText(filename);
  await page.getByRole('link',{name:'Suggestions',exact:true}).click();
  await page.getByLabel('Dataset',{exact:true}).selectOption(upload.id);
- await expect(page.locator('.suggestion-card')).toContainText('Complete missing entries');
+ await expect(page.locator('.scope-line')).toContainText(filename);
+ await expect(page.locator('.suggestion-card').filter({hasText:'Complete missing entries'})).toBeVisible();
+ expect(await page.locator('.suggestion-card').count()).toBeLessThanOrEqual(10);
+ expect(errors).toEqual([]);
+});
+
+test('financial upload recommendations stay private, grounded and linked to their CSV',async({page})=>{
+ const errors=errorsFor(page);const filename=`csv-only-smoke-financial-${Date.now()}.csv`;
+ await page.goto('/datasets');
+ await page.getByLabel('CSV file').setInputFiles({name:filename,mimeType:'text/csv',buffer:Buffer.from('State,FY,Budget Allocated (INR),Expenditure (INR),Funds Released (INR)\nOdisha,2024-25,1000,200,900\nKerala,2024-25,500,450,480\n')});
+ const pendingUpload=page.waitForResponse(response=>response.url().endsWith('/api/workspace/uploads')&&response.request().method()==='POST');
+ await page.getByRole('button',{name:'Upload CSV',exact:true}).click();
+ const upload=await(await pendingUpload).json();
+ await expect(page.getByRole('heading',{name:`${filename} review`,exact:true})).toBeVisible();
+ const denied=await page.request.post('/api/workspace/suggestions',{data:{dataset_id:upload.id}});
+ expect(denied.status()).toBe(403);
+ const pendingSuggestions=page.waitForResponse(response=>response.url().endsWith('/api/workspace/suggestions')&&response.request().method()==='POST');
+ await page.getByRole('link',{name:'View suggestions',exact:true}).click();
+ const suggestionResponse=await pendingSuggestions;
+ expect(suggestionResponse.status()).toBe(200);
+ expect(suggestionResponse.request().postDataJSON()).toEqual({dataset_id:upload.id,tracking_token:upload.tracking_token});
+ await expect(page.locator('.scope-line')).toContainText(filename);
+ const cards=page.locator('.suggestion-card');
+ await expect(cards.filter({hasText:'Odisha'}).first()).toBeVisible();
+ await expect(cards.filter({hasText:'Odisha'}).filter({hasText:/20(?:\.0+)?%/}).first()).toBeVisible();
+ expect(await cards.count()).toBeLessThanOrEqual(10);
+ await expect(page.locator('.suggestion-list')).not.toContainText('Uttar Pradesh');
+ await expect(cards.filter({hasText:/awareness/i}).first()).toBeVisible();
+ await page.getByRole('link',{name:'Review this CSV',exact:true}).click();
+ await expect(page.getByRole('heading',{name:`${filename} review`,exact:true})).toBeVisible();
  expect(errors).toEqual([]);
 });
 

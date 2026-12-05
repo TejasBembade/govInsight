@@ -910,22 +910,71 @@ tbody tr:last-child td {
   padding: 11px 13px;
   font-size: 15px;
 }
+.suggestion-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.suggestion-intro > svg {
+  flex-shrink: 0;
+  color: #a28742;
+  margin-top: 2px;
+}
+.suggestion-intro > div {
+  flex: 1;
+  min-width: 0;
+}
+.suggestion-intro h2 {
+  margin-bottom: 8px;
+}
+.suggestion-intro p {
+  color: #5b7389;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.suggestion-source {
+  display: block;
+  color: #698397;
+  font-size: 12px;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
 .suggestion-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.suggestion-list > li {
+  min-width: 0;
 }
 .suggestion-card {
   display: flex;
   align-items: flex-start;
   gap: 16px;
   margin: 0;
+  height: 100%;
+  overflow-wrap: anywhere;
+}
+.suggestion-content {
+  min-width: 0;
+  flex: 1;
+}
+.suggestion-content h2 {
+  margin-bottom: 10px;
+  line-height: 1.5;
 }
 .suggestion-icon {
   padding: 10px;
   border-radius: 9px;
   background: #f7f0df;
   color: #a28742;
+  font-size: 14px;
+  font-weight: 600;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 .suggestion-icon.low {
   color: #37836f;
@@ -941,6 +990,11 @@ tbody tr:last-child td {
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 10px;
+}
+.suggestion-category {
+  color: #5b7389;
+  font-size: 12px;
+  font-weight: 600;
 }
 .suggestion-card p {
   color: #73849a;
@@ -976,6 +1030,20 @@ tbody tr:last-child td {
   display: block;
   color: #5b7389;
   margin-bottom: 3px;
+}
+.suggestion-action {
+  border-top: 1px solid #e8eef4;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.suggestion-action > strong {
+  display: block;
+  font-size: 12px;
+  color: #337281;
+  margin-bottom: 4px;
+}
+.suggestion-action p {
+  color: #4d667b;
 }
 .suggestion-list + .page-note {
   margin-top: 20px;
@@ -1264,6 +1332,21 @@ tbody tr:last-child td {
   }
   .suggestion-heading {
     flex-wrap: wrap;
+  }
+  .suggestion-intro {
+    flex-wrap: wrap;
+  }
+  .suggestion-intro > div {
+    flex-basis: calc(100% - 40px);
+  }
+  .suggestion-intro .button {
+    margin-left: 40px;
+  }
+  .suggestion-card {
+    gap: 10px;
+  }
+  .suggestion-icon {
+    padding: 8px;
   }
   .toast {
     bottom: 16px;

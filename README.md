@@ -1,41 +1,127 @@
 # GovInsight
 
-A compact CSV analytics app built with **React, Node.js and Express**, using **SQLite** for simple local storage. Choose one of three examples or upload a CSV, review its contents, ask questions about that file, and get practical suggestions.
+**Understand a CSV, review the main numbers, ask questions, and decide what to investigate next.**
 
-This uses the React/Express/Node parts of MERN with SQLite in place of MongoDB. A single local database file suits the current upload metadata and avoids a separate database server, account or service.
+GovInsight is a government budget and scheme analytics project with four compact screens: **Overview, Datasets, AI Assistant, and Suggestions**. Start with one of three built-in examples or upload your own CSV. The app calculates results from the selected file and shows the evidence behind its answers and recommendations. Generic CSVs work too, even when they contain no government or financial fields.
 
-## Start
+The application uses **React + Node.js + Express**, with **SQLite** for storage and **optional Google Gemini assistance**. It uses the React, Express and Node parts of MERN with SQLite replacing MongoDB, so running the project requires no separate database service.
 
-Requirements: **Node.js 22.13+ and npm**. The application needs no Python installation or MongoDB service.
+> The three built-in datasets contain invented demonstration values. They are labeled synthetic and must not be presented as official government statistics.
+
+## Contents
+
+- [Getting started](#getting-started)
+- [The four screens](#the-four-screens)
+- [Built-in and retained datasets](#built-in-and-retained-datasets)
+- [Preparing your CSV](#preparing-your-csv)
+- [How calculations work](#how-calculations-work)
+- [How the AI assistant works](#how-the-ai-assistant-works)
+- [How recommendations work](#how-recommendations-work)
+- [Architecture and technology](#architecture-and-technology)
+- [Storage and privacy](#storage-and-privacy)
+- [Project structure](#project-structure)
+- [Configuration](#configuration)
+- [API reference](#api-reference)
+- [Testing and verification](#testing-and-verification)
+- [Troubleshooting](#troubleshooting)
+- [Scope and limitations](#scope-and-limitations)
+- [A short project demonstration](#a-short-project-demonstration)
+- [Further reading](#further-reading)
+
+## Getting started
+
+### Requirements
+
+- **Node.js 22.13 or newer**, with npm. The project has been verified on Node 22.16.0.
+- Git, if you are cloning the repository.
+- A Bash-compatible terminal for the supplied setup/start scripts, such as Terminal on macOS or a Linux shell. On Windows, use WSL or the separate npm commands below; native Windows setup has not been verified.
+- Internet access to install dependencies. A Gemini key and provider access are optional for additional language assistance.
+
+### Install and run
 
 ```sh
+git clone https://github.com/TejasBembade/govInsight.git
+cd govInsight
 ./setup.sh
 ./run-local.sh
 ```
 
-Open **http://localhost:5173**. The three synthetic examples work immediately; no demo import or login is needed. Setup installs the locked backend/frontend npm dependencies, creates `.env` if absent, and initializes SQLite. Existing configuration and the Gemini key are preserved.
+If you already have the project, run the last two commands from its root directory.
 
-## Four tabs
+| Service            | Default address                  |
+| ------------------ | -------------------------------- |
+| React application  | http://localhost:5173            |
+| Express API health | http://127.0.0.1:8000/api/health |
 
-| Tab | What it does |
-| --- | --- |
-| Overview | Main totals, comparable utilization, trends and indicators. Select all three examples, one example, or your own CSV. Generic files show numerical summaries and category counts. |
-| Datasets | One-click review of MGNREGA, PMAY and Jal Jeevan Mission examples. Upload a CSV to see its summary, quality checks, indicators and original preview immediately. |
-| AI Assistant | First asks which dataset to use. Answers use only that CSV. Switching datasets starts a new conversation. Calculations and their evidence are inspectable. |
-| Suggestions | Short, evidence-backed checks for missing cells, duplicates, invalid numbers, unclear units and financial patterns in the selected file. |
+`setup.sh` installs backend and frontend dependencies using their lockfiles, creates a private `.env` from `.env.example` only when needed, and initializes SQLite. It preserves an existing `.env`, including your Gemini key. The examples are read directly from the repository; no demo import, account or login is needed.
 
-CSV is the only upload format in this interface. There are no PDF/Excel forms, mode switches, map pages or administrator steps in the normal workflow. “Document” means the CSV being reviewed.
+`run-local.sh` starts both services, checks the ports first, and stops its own services when you press **Ctrl+C**. It reads configuration as data rather than executing `.env` as shell commands.
 
-## Quick demonstration
+### Run each service separately during development
 
-1. Open **Datasets** and click **Review CSV** on any of the three examples.
-2. View its summary, indicators and preview. The examples are clearly labeled synthetic.
-3. Click **Ask about this CSV**, or open **AI Assistant** and choose a dataset.
-4. Ask “What is the total expenditure?”, “Which state has the highest expenditure?”, “Compare expenditure in Maharashtra and Haryana”, or “Are there missing values or duplicates?”.
-5. Use **Switch dataset** to start with a different file.
-6. Upload a different CSV. It is immediately available for private review, overview, questions and suggestions; no publication or administrator login is required.
+In one terminal:
 
-Generic files also work, for example:
+```sh
+npm --prefix backend run dev
+```
+
+In another:
+
+```sh
+npm --prefix frontend run dev
+```
+
+The backend restarts when its imported JavaScript files change; Vite refreshes frontend changes. These commands use the default ports unless configured in their environments. Use `./run-local.sh` when you want both ports from the root `.env` passed to the services together.
+
+## The four screens
+
+| Screen           | What you can do                                                                                                                                               | What you learn                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Overview**     | Select all three examples, a single example, or a private uploaded CSV. Inspect totals, comparisons, trends and indicators.                                   | The major financial patterns or, for generic files, numeric summaries, categories and quality counts. |
+| **Datasets**     | Review an example in one click or upload a CSV. Inspect its summary, row/column counts, missing values, duplicates, indicators and first eight original rows. | What the file contains and whether its values support the analysis you want.                          |
+| **AI Assistant** | Choose a dataset, ask questions, inspect the source and open **View calculated evidence**.                                                                    | Answers derived from that selected CSV, with a calculation table where applicable.                    |
+| **Suggestions**  | Choose a dataset and read up to 10 prioritized recommendations, each with evidence and a practical next step. Follow the link back to its review.             | Which data-quality, funding, delivery or coverage checks deserve attention.                           |
+
+An uploaded file becomes available for private review immediately. Links from its review open the same file in the overview, assistant or suggestions. Switching the assistant's dataset starts a fresh conversation and cancels the previous pending request.
+
+Generic CSVs do not need allocation or expenditure columns. The app shows the measures actually available rather than adding financial KPIs to unrelated data.
+
+## Built-in and retained datasets
+
+The three one-click examples deliberately use different headings and monetary units to demonstrate normalization.
+
+| Example            | File                                                        | Financial headings use | Output indicator      |
+| ------------------ | ----------------------------------------------------------- | ---------------------- | --------------------- |
+| MGNREGA            | [synthetic_mgnrega.csv](data/samples/synthetic_mgnrega.csv) | INR                    | Person-days generated |
+| PMAY               | [synthetic_pmay.csv](data/samples/synthetic_pmay.csv)       | Lakh INR               | Houses built          |
+| Jal Jeevan Mission | [synthetic_jjm.csv](data/samples/synthetic_jjm.csv)         | Crore INR              | Tap connections       |
+
+Each example contains **12 rows**, covering **six states** across **2023–24 and 2024–25**: **36 rows** in the combined example overview. Every numerical value is invented for demonstration. Outputs such as houses and person-days keep their own metric names and units; they are not added into one cross-scheme outcome total.
+
+The repository also retains official source extracts, originals and provenance under `data/samples/official/` and [data/SOURCES.md](data/SOURCES.md). These are separate from the examples and are not automatically included in dashboard totals. Read each source's period, units and limitations before analyzing its upload-ready CSV. Some retained source instructions describe the former administrator workflow; the current interface uses CSV upload for private analysis.
+
+Historical Excel, PDF and map assets remain for provenance or earlier development. Their presence in the repository does not make them supported inputs in the current four-screen application.
+
+## Preparing your CSV
+
+### File requirements
+
+| Requirement    | Current behavior                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| Format         | One UTF-8 `.csv` file per upload; a UTF-8 BOM is supported.                                    |
+| Headers        | One header row, nonempty unique names, up to 255 characters per heading.                       |
+| Shape          | Every row must have the same number of fields as the header.                                   |
+| Size           | 10 MB by default. The current upload form also enforces 10 MB.                                 |
+| Rows           | Up to 50,000 data rows by default.                                                             |
+| Columns        | Up to 150.                                                                                     |
+| Quoting        | Quoted commas, escaped quotes and multiline cells are supported.                               |
+| Missing values | Blank cells and recognized missing markers such as `NA`, `N/A`, `null` and `-` remain missing. |
+
+If you use Excel or another spreadsheet tool, export the data as **CSV UTF-8** before uploading. Include a unit in financial headings when the source establishes it. Quote numbers that contain commas, for example `"1,20,000"`, so the commas do not create extra fields.
+
+### A generic example
+
+Save this as `example.csv` and upload it:
 
 ```csv
 Product,Units,Score
@@ -44,67 +130,408 @@ B,20,
 A,5,6
 ```
 
-Ask “What is the total Units?” or “What is the average Score?”. Numbers come from this CSV, and missing scores remain missing.
+Questions you can try:
 
-## How the assistant works
+| Question                   | Expected calculation                              |
+| -------------------------- | ------------------------------------------------- |
+| What is the total Units?   | `10 + 20 + 5 = 35`                                |
+| What is the average Score? | `(8 + 6) / 2 = 7`; the missing score is excluded. |
+| How many rows are there?   | `3` unique rows.                                  |
+| Are there missing values?  | One missing cell in `Score`.                      |
 
-The Express server opens exactly the chosen CSV. Known question patterns select a safe operation such as totals, averages, rankings, comparisons, trends or missing-value checks. For unfamiliar phrasing, Gemini can propose a structured plan using column metadata. Zod validates the operation, columns, filters and limits before ordinary JavaScript functions perform the calculations.
+The two `A` rows are not duplicates: their other values differ.
 
-The model never executes code or SQL. Grounded wording uses calculated evidence, and unsupported numerical additions are rejected in favor of the deterministic answer. Source filenames and calculation tables remain visible. Missing metrics or unavailable regions/periods produce an explanation or clarification. Exact duplicates are explicitly excluded, and cumulative/snapshot files use the latest period for overall comparisons.
+### A financial example
 
-The assistant does not send raw previews, entire datasets or personal row samples to Gemini. Only necessary schema metadata, the user's question and nonpersonal calculated evidence are used. Raw CSV previews stay local to the requesting browser.
+The following numbers are also invented for explanation:
 
-## Data correctness and privacy
+```csv
+State,FY,Budget Allocated (lakh),Expenditure (lakh),Funds Released (lakh),Houses Built
+Odisha,2024-25,100,40,80,20
+Kerala,2024-25,50,45,50,30
+```
 
-- Monetary conversion requires INR, lakh or crore explicitly in the heading. Values normalize to INR. Unknown units remain unspecified rather than guessed.
-- Allocation, sanction, release and expenditure remain distinct. Utilization uses matched known expenditure and positive allocation, weighted by allocation.
-- Missing values are never replaced with zero or averages. Invalid numbers are excluded with a visible quality note. Exact duplicates do not inflate totals.
-- The built-ins are synthetic examples, not official government statistics.
-- Uploaded CSVs are stored separately as private submissions. A random tracking token permits review and questions from that browser; there is no public list of private uploads. Keep browser storage and tokens private.
-- Uploading a file never publishes it or modifies previously published financial records. Existing SQLite tables, CSVs and private upload tokens are preserved. The retired Python publication/admin APIs are no longer served; the active API is the compact CSV workspace.
+The recognized financial values are converted to INR for calculations. `Houses Built` remains a count. Try asking for total expenditure, utilization, a state comparison or houses built.
 
-Official source files and provenance remain available in [data/SOURCES.md](data/SOURCES.md). They are not automatically published or presented as example statistics.
+### Useful headings
+
+The backend recognizes aliases such as `State`, `State Name` and `Region`; `Financial Year`, `FY` and `Reporting Period`; and financial fields such as `Budget Allocated`, `Funds Allocated`, `Actual Expenditure`, `Utilized Funds` and `Funds Released`. Other columns can still be analyzed by their actual names when their values support numeric analysis.
+
+Identification is conservative. An unrecognized or ambiguous scheme is shown as **Not identified** rather than assigned an invented identity. Known identifier and personal-information headings are excluded from ordinary additive metrics.
+
+## How calculations work
+
+The backend performs calculations in JavaScript. The frontend displays those results, and Gemini can help interpret a question or explain the computed evidence.
+
+### Financial stages stay separate
+
+| Field       | Meaning in this project                                    |
+| ----------- | ---------------------------------------------------------- |
+| Allocation  | Budget assigned, as reported by the source.                |
+| Sanction    | An approved monetary amount, when a matching field exists. |
+| Release     | Funds reported as released.                                |
+| Expenditure | Spending or utilization reported in the selected CSV.      |
+
+A release total is not substituted for expenditure. A count such as **Houses Sanctioned** is an outcome indicator, not a sanctioned monetary amount. The source's definitions remain authoritative.
+
+### Explicit units determine conversion
+
+| Heading specifies | Factor used to normalize to INR |
+| ----------------- | ------------------------------- |
+| INR / rupees      | `1`                             |
+| Lakh              | `100,000`                       |
+| Crore             | `10,000,000`                    |
+
+For example, `40` in `Expenditure (lakh)` becomes **4,000,000 INR**. The original CSV retains its original values. If a financial heading does not establish units, the values retain **unspecified source units** and do not create a guessed INR total or utilization ratio.
+
+The interface may display normalized money in lakh or crore for readability. That display choice does not change the underlying INR calculation.
+
+### Utilization is weighted over matched rows
+
+```text
+Utilization (%) = 100 × sum(matched expenditure) / sum(matched allocation)
+```
+
+A row participates only when it has known expenditure and a strictly positive, comparable allocation. Using the financial example above:
+
+```text
+Odisha: 40 / 100 = 40%
+Kerala: 45 / 50 = 90%
+Combined: (40 + 45) / (100 + 50) × 100 = 56.67%
+```
+
+A simple average of the two percentages would give equal weight to unequal budgets. GovInsight uses the combined matched amounts. If a row has a known allocation but missing expenditure, it can contribute to the allocation total while being excluded from both sides of utilization; the headline totals and the ratio can therefore use different row sets.
+
+### Missing values, duplicates and indicators
+
+- Missing values are not filled with zero or an average. An all-missing numeric total is unavailable (`null`), displayed as a dash where appropriate. A reported zero remains zero.
+- Invalid numeric values, including nonfinite amounts and unsupported negative financial values, are excluded with quality notes.
+- Exact duplicate rows remain in the original preview but are excluded from calculated totals. Row and quality counts still describe the original file where labeled.
+- Percentage indicators use an arithmetic mean unless a supported operation specifies otherwise; population weights are not invented.
+- Outcome indicators are returned as named metric entries with a value, unit and aggregation, allowing different schemes to retain different measures.
+- Recognized `cumulative`/`snapshot` files use the latest period for outcome indicator summaries and recommendations. Overall assistant aggregation/comparison questions also apply a latest-snapshot filter unless a period is explicitly selected. Trends can show periods separately.
+
+Snapshot recognition relies on filename/metadata and recognized period fields. Financial overview totals still describe the file's financial rows; prepare a consistent reporting scope rather than combining overlapping cumulative financial snapshots. Source definitions determine whether any count or monetary series can safely be added.
+
+## How the AI assistant works
+
+### Example questions
+
+- “Summarize this dataset.”
+- “What is the total expenditure?”
+- “Which state has the highest expenditure?”
+- “Compare expenditure in Maharashtra and Haryana.”
+- “Show expenditure by year.”
+- “What is the fund utilization percentage?”
+- “Are there missing values or duplicates?”
+- “What are the columns?”
+
+For an unfamiliar file, use its actual column names, such as “What is the average Score?”. If the selected CSV lacks a requested measure, region or period, the assistant explains the limitation or asks for clarification.
+
+### From question to answer
+
+1. **Select the source.** Each request names exactly one dataset. Private uploads also require the matching tracking token.
+2. **Choose an operation.** Familiar phrasing is handled locally. For unfamiliar phrasing, configured Gemini can propose a structured plan from safe column metadata and recent user questions.
+3. **Validate the plan.** Zod and explicit checks validate the operation, column names, filters and output bounds.
+4. **Calculate locally.** Fixed JavaScript functions filter, group and aggregate the selected CSV. No model-generated code or SQL is evaluated.
+5. **Optionally explain the evidence.** Gemini can turn computed facts into a short answer. Added numerical literals must be present in the supplied evidence; unsupported additions trigger the calculated answer. Example/upload source-label checks also guard generated wording.
+6. **Show the source and result.** The UI displays the filename and an expandable evidence table where applicable.
+
+A plan is structured data, for example:
+
+```json
+{
+  "operation": "rank",
+  "column": "Actual Expenditure (INR)",
+  "group_by": "State",
+  "aggregation": "sum",
+  "filters": [],
+  "ascending": false,
+  "limit": 1,
+  "clarification": ""
+}
+```
+
+Supported operations are summary, aggregate, rank, trend, compare, missing, distinct, count, preview, utilization and clarify. Aggregations include sum, mean, median, minimum, maximum and count. Output is bounded to 20 results; original row previews are limited to eight.
+
+This is structured CSV analysis with optional language assistance. There is no model training, vector database or unrestricted SQL agent. Conversation state is local to the current chat, and switching datasets clears it.
+
+### With and without Gemini
+
+| Capability                          | No Gemini key                           | Configured, available Gemini                 |
+| ----------------------------------- | --------------------------------------- | -------------------------------------------- |
+| Review, overview and suggestions    | Available locally                       | Available locally                            |
+| Familiar numerical/review questions | Local matching and calculations         | Local calculations, with optional AI wording |
+| Unfamiliar question interpretation  | May ask for clearer columns or phrasing | Can use a validated model-proposed plan      |
+| Provider timeout or quota failure   | No provider dependency                  | Falls back to local results or clarification |
+
+The configured key enables provider requests; it does not guarantee that a particular request will succeed or that every generated interpretation is correct. The evidence table remains the place to inspect the calculation.
+
+## How recommendations work
+
+Suggestions are **deterministic rules over the selected CSV**, so they work without Gemini and use no model quota. Each recommendation contains a title, a finding or check, priority, category, evidence and a practical next step. Results are ordered by priority and capped at **10**; a sparse file receives fewer supported recommendations.
+
+| Evidence available                                                    | Possible recommendation                                                                  |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Missing cells, duplicates, invalid numbers or unclear financial units | Correct the source or establish its units before relying on totals.                      |
+| Large matched allocation with low utilization                         | Review local approvals, release timing, staffing, procurement or reporting.              |
+| Low utilization in a region                                           | Investigate awareness and application barriers alongside other possible delivery causes. |
+| Comparable regional differences                                       | Compare delivery practices and verify differences in reporting or scope.                 |
+| Release and expenditure fields                                        | Reconcile funding stages using rows where both values are known.                         |
+| Comparable reporting periods                                          | Check persistent low utilization or budget growth against spending.                      |
+| Spending and delivered-output counts                                  | Inspect spending per output on matched rows, without declaring waste or efficiency.      |
+| Outcome counts without targets or coverage measures                   | Collect source-backed targets, eligible population or beneficiary coverage.              |
+
+Low expenditure alone does not prove low public awareness, corruption, poor delivery or policy failure. For example, an outreach recommendation asks for surveys or application-process evidence before choosing a remedy. A release-minus-expenditure difference is not automatically an available cash balance.
+
+Recognized snapshots use the latest reporting period for recommendation calculations, while quality checks still cover the whole file. A private file's suggestions require the same token as its review and assistant.
+
+## Architecture and technology
+
+```mermaid
+flowchart TD
+    Browser["Browser: React interface"] <--> API["Node.js / Express API"]
+    API --> Workspace["Dataset selection and private token checks"]
+    Workspace <--> SQLite["SQLite: upload metadata"]
+    Workspace --> Files["Built-in or private CSV file"]
+    Files --> Calculations["JavaScript parsing and calculations"]
+    Calculations --> Suggestions["Local recommendation rules"]
+    API --> Assistant["Dataset assistant: validated plans"]
+    Assistant --> Calculations
+    Assistant <-->|"Schema and computed evidence"| Gemini["Optional Gemini REST API"]
+```
+
+The browser calls relative `/api` URLs. During development, Vite proxies those requests to Express on port 8000. Express resolves the selected file, checks private access, computes results and returns JSON. SQLite stores file metadata; CSV values are read and analyzed locally on the backend.
+
+| Technology                      | Role                                                              |
+| ------------------------------- | ----------------------------------------------------------------- |
+| React, React Router and Vite    | Components, four-screen navigation and development/build tooling. |
+| Tailwind/CSS and Lucide         | Styling, responsive layouts and icons.                            |
+| Recharts                        | Financial comparisons, trends and generic charts.                 |
+| Axios                           | Requests, timeouts and request cancellation.                      |
+| Node.js and Express             | HTTP API, upload handling and application runtime.                |
+| Zod                             | Request and analytics-plan validation.                            |
+| Built-in `node:sqlite`          | Persistent metadata through prepared SQL statements.              |
+| Built-in file/crypto/fetch APIs | CSV storage, random IDs/tokens, SHA-256 and provider requests.    |
+| dotenv and CORS                 | Server configuration and allowed browser origins.                 |
+| Node test runner and Playwright | Backend regression tests and browser workflows.                   |
+
+SQLite suits this local project because it is a single file with no separate server, credentials or ORM. The backend has four direct npm dependencies: Express, Zod, dotenv and CORS. MongoDB is not required by this implementation.
+
+## Storage and privacy
+
+| Location              | What is stored                                                    |
+| --------------------- | ----------------------------------------------------------------- |
+| `data/samples/`       | Tracked synthetic example CSVs and retained source fixtures.      |
+| `data/uploads/`       | Private uploaded CSV files under generated names; ignored by Git. |
+| `data/govinsight.db`  | SQLite metadata by default; ignored by Git.                       |
+| Browser local storage | Recent upload IDs, names and private tracking tokens.             |
+| Root `.env`           | Server-side settings and Gemini key; ignored by Git.              |
+
+The `workspace_uploads` table stores `id`, `tracking_token`, `filename`, `file_path`, `file_hash`, `metadata_json` and `created_at`. It does not import every CSV record into a SQL table. Explicit monetary values are normalized to INR during calculation, leaving the original file unchanged.
+
+An upload receives a random private tracking token. Later review, overview, assistant and suggestions requests require the matching ID/token pair. Token comparison uses constant-time comparison. Clients cannot request arbitrary server file paths, and the catalog lists only the three examples.
+
+Private access is based on possession of the token rather than an account login. The browser retains up to 40 recent upload shortcuts. Clearing storage, changing browsers or losing a token removes that browser's access shortcut; there is no account-based recovery interface. Tokens and local files are not application-encrypted, so filesystem and browser access remain part of the local trust boundary.
+
+Uploading never publishes data or changes previously published financial records. Existing database tables/files are preserved, and a read-only adapter supports private CSV tokens from the earlier Python version. The retired administrator/publication routes are not served by the current runtime.
+
+When Gemini is used, necessary column metadata, the user's question/recent questions and eligible computed evidence may leave the machine. Full CSVs and raw preview rows are not automatically sent. Personal-column screening uses heading patterns; it is not a complete anonymization system. The Gemini key stays on the backend and is not embedded in the frontend bundle.
+
+For a local backup, stop the app and preserve both the SQLite database and its uploaded files. Keep configuration and token-bearing backups private; a database backup alone does not contain the original CSV contents.
+
+## Project structure
+
+```text
+govInsight/
+├── backend/
+│   ├── src/
+│   │   ├── server.js       # Listen on the API port; handle shutdown
+│   │   ├── app.js          # Express app, middleware, health and errors
+│   │   ├── routes.js       # Request validation, limits and endpoints
+│   │   ├── config.js       # Root .env and runtime settings
+│   │   ├── storage.js      # SQLite upload metadata and old-token lookup
+│   │   ├── csv.js          # CSV parsing, units, grouping and profiles
+│   │   ├── workspace.js    # Examples, private uploads and overview
+│   │   ├── suggestions.js  # Prioritized recommendations and actions
+│   │   ├── assistant.js    # Question planning and local execution
+│   │   ├── provider.js     # Optional Gemini requests and safe failures
+│   │   └── run-local.js    # Start/stop both owned development services
+│   ├── test/              # Temporary-storage regression tests
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx        # Navigation, shared workspace and upload shortcuts
+│   │   ├── Overview.jsx   # Main figures and charts
+│   │   ├── Datasets.jsx   # CSV upload and review
+│   │   ├── Assistant.jsx  # Selection, conversation and evidence
+│   │   ├── Suggestions.jsx
+│   │   ├── components.jsx # Reusable controls, cards and tables
+│   │   ├── api.js         # Axios and value formatting
+│   │   └── useResource.js # Data loading, cancellation and retry
+│   ├── tests/             # Playwright browser scenarios
+│   └── vite.config.js     # React build and development API proxy
+├── data/
+│   ├── samples/           # Three examples and retained official sources
+│   ├── uploads/           # Private local uploads; untracked
+│   └── SOURCES.md         # Provenance and source limitations
+├── .env.example           # Safe configuration template
+├── setup.sh
+├── run-local.sh
+├── SIMPLE_API.md          # Active API contract
+├── INTERVIEW_GUIDE.md     # Thirty project questions and answers
+├── PROGRESS.md            # Recorded implementation and verification
+└── AGENTS.md              # Development rules
+```
+
+To read the code in a useful order, start with `App.jsx` and the four screens, then follow `routes.js` into `workspace.js`, `csv.js`, `suggestions.js` and `assistant.js`. Read `storage.js` for persistence and `provider.js` for the external AI boundary.
 
 ## Configuration
 
-Settings are in ignored `.env`. The configured Gemini key is loaded when the backend starts. After changing it, stop and restart `./run-local.sh`.
+Copying `.env.example` is handled by setup. Edit the root `.env` and restart the backend after changes. Existing configuration takes precedence over the template.
+
+| Variable                       | Default                                       | Purpose                                                   |
+| ------------------------------ | --------------------------------------------- | --------------------------------------------------------- |
+| `DATABASE_URL`                 | `sqlite:///./data/govinsight.db`              | Local SQLite file location.                               |
+| `DATABASE_PATH`                | Unset                                         | Optional direct file-path override for `DATABASE_URL`.    |
+| `BACKEND_PORT`                 | `8000`                                        | Express port.                                             |
+| `FRONTEND_PORT`                | `5173`                                        | Vite port used by the launcher.                           |
+| `CORS_ORIGINS`                 | `http://localhost:5173,http://127.0.0.1:5173` | Allowed browser origins.                                  |
+| `GEMINI_API_KEY`               | Empty                                         | Optional server-side provider credential.                 |
+| `GEMINI_MODEL`                 | `gemini-3.5-flash-lite`                       | Configured Gemini model name.                             |
+| `MAX_UPLOAD_BYTES`             | `10485760`                                    | Backend file-size limit, 10 MB.                           |
+| `MAX_ROWS`                     | `50000`                                       | Backend data-row limit.                                   |
+| `LOW_UTILIZATION_THRESHOLD`    | `60`                                          | Percentage below which low-utilization rules can apply.   |
+| `REGIONAL_DISPARITY_THRESHOLD` | `30`                                          | Utilization gap in percentage points for regional checks. |
+
+Optional Gemini configuration:
 
 ```dotenv
 GEMINI_API_KEY=your-private-key
 GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
-Never paste or commit your key. Without Gemini, numerical calculations and review/suggestions still work. Gemini supplies semantic interpretation and grounded wording; quota failures use a local fallback.
+Use a model your key/account can access. Health's `llm_configured` field and the UI's **AI ready** label mean a key is configured; they do not perform a live quota or model-availability test. A provider request has a 25-second timeout and uses fallback behavior on failure.
 
-SQLite uses Node's built-in `node:sqlite`, without an ORM or native npm driver. `DATABASE_URL=sqlite:///./data/govinsight.db` preserves the existing database location; `DATABASE_PATH` can override it. Other database engines are not configured in this version. Node 22 may print an experimental SQLite warning; tests and storage persistence have been checked on Node 22.16.0.
+Other database engines are not configured. Increasing the backend file-size setting alone does not raise the current frontend form's 10 MB limit. If you change ports, update browser origins as needed and use the launcher to keep the Vite proxy aligned.
 
-`BACKEND_PORT` and `FRONTEND_PORT` default to 8000 and 5173. Startup reports occupied ports without killing unrelated processes. Ctrl+C stops both owned services. API health: http://127.0.0.1:8000/api/health. Install needs npm registry access, or a complete local npm cache with `NPM_CONFIG_OFFLINE=true ./setup.sh`.
+## API reference
 
-## Verification
+All responses are JSON except the multipart upload request. Application errors use `{ "detail": "message" }`.
+
+| Method | Endpoint                     | Purpose                                                       |
+| ------ | ---------------------------- | ------------------------------------------------------------- |
+| GET    | `/api/health`                | Runtime/storage status and whether an AI key is configured.   |
+| GET    | `/api/workspace/catalog`     | Three public synthetic example descriptors.                   |
+| POST   | `/api/workspace/uploads`     | Upload one CSV as multipart field `file`.                     |
+| POST   | `/api/workspace/review`      | Summary, original preview, quality, measures and suggestions. |
+| POST   | `/api/workspace/overview`    | Main totals, comparisons, trends and generic summaries.       |
+| POST   | `/api/workspace/suggestions` | Up to 10 supported recommendations for the selected file.     |
+| POST   | `/api/workspace/assistant`   | Dataset-specific question, answer, source and evidence.       |
+
+Built-in IDs are `sample:mgnrega`, `sample:pmay` and `sample:jjm`. Only overview accepts `all-examples`. Private selections use `submission:<32-hex-character-id>` with their `tracking_token` in the JSON body.
+
+Example review:
+
+```sh
+curl -X POST http://127.0.0.1:8000/api/workspace/review \
+  -H 'Content-Type: application/json' \
+  -d '{"dataset_id":"sample:mgnrega"}'
+```
+
+Example question:
+
+```sh
+curl -X POST http://127.0.0.1:8000/api/workspace/assistant \
+  -H 'Content-Type: application/json' \
+  -d '{"dataset_id":"sample:pmay","question":"Which state has the highest expenditure?","history":[]}'
+```
+
+Upload the generic file created earlier:
+
+```sh
+curl -X POST http://127.0.0.1:8000/api/workspace/uploads \
+  -F 'file=@example.csv'
+```
+
+The upload returns HTTP 201, its private ID/token and an initial review. Assistant responses contain `answer`, `llm_used`, `notice`, `sources`, an optional `result` table and `followups`.
+
+Validation errors use 422; missing/wrong private access uses 403; invalid references use 404; oversized uploads use 413; request throttling uses 429. Assistant questions are limited to 2–2,000 characters with up to 12 history messages. Current per-IP limits are 30 uploads/hour and 20 assistant requests/minute, tracked in the server process.
+
+See [SIMPLE_API.md](SIMPLE_API.md) for response fields and detailed contracts. The API is documented in Markdown; the retired FastAPI `/docs` page is not part of Express.
+
+## Testing and verification
+
+Run from the project root:
 
 ```sh
 npm --prefix backend test
 npm --prefix frontend run build
-# With the app running and Google Chrome installed:
+```
+
+For browser tests, install Google Chrome and start the app, then run:
+
+```sh
 npm --prefix frontend run test:e2e
 ```
 
-Backend tests use temporary databases/storage and provider stubs; they do not spend API quota. Browser tests cover all four tabs, example reviews, CSV-only upload, private access, dataset selection and switching; assistant responses are stubbed for repeatability. Browser tests create private files named `csv-only-smoke-*` and never publish records.
+Playwright uses the installed Chrome channel and `http://127.0.0.1:5173` by default; `E2E_BASE_URL` can select a different running instance. Browser tests upload real test CSVs to that instance, so use temporary storage when you need to keep a working database untouched. Screenshots and retained failure traces are written under ignored `frontend/test-results/`.
 
-See [PROGRESS.md](PROGRESS.md) for actual results, live Gemini checks and limits, [SIMPLE_API.md](SIMPLE_API.md) for the active API, and [INTERVIEW_GUIDE.md](INTERVIEW_GUIDE.md) for 30 project questions with answers.
+The latest recorded feature verification includes **65 backend tests**, **four Chrome scenarios**, and a successful production build. Coverage includes parsing and limits, unit conversion, missing/duplicate handling, weighted calculations, private access, dataset isolation, assistant guards and prioritized recommendations. Backend tests use temporary databases and provider stubs/disabled keys; browser assistant replies are stubbed for repeatability.
 
-## Structure and limits
+Separate live Gemini checks are recorded in [PROGRESS.md](PROGRESS.md), including an example financial ranking and a filtered trend from an unfamiliar CSV layout. These targeted checks do not establish universal AI accuracy. Historical Python test counts and `docs/MEASUREMENTS.json` describe the retired backend and should not be used as current Node performance claims.
 
-Frontend: React/Vite, JavaScript, Tailwind/CSS, Lucide, Recharts, Axios and React Router. Backend: Node.js/Express, Zod, SQLite, dotenv, CORS and optional Gemini REST. Tests use Node's built-in test runner and Playwright.
+## Troubleshooting
 
-- `frontend/src/`: four screens and small reusable components.
-- `backend/src/csv.js`: strict CSV parsing, unit-aware calculations and quality checks.
-- `backend/src/workspace.js`: private dataset resolution, uploads and overview.
-- `backend/src/assistant.js` / `provider.js`: validated question planning and grounded answers.
-- `backend/src/routes.js`: active upload/review/overview/chat APIs.
-- `backend/src/storage.js`: SQLite metadata and read-only compatibility for old upload tokens.
-- `backend/test/`: calculations, privacy, parsing, persistence and assistant regression checks.
+| Symptom                                         | What to check                                                                                                                 |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Setup reports an unsupported Node version       | Run `node --version`; this backend requires 22.13+ for built-in SQLite support.                                               |
+| SQLite prints an experimental warning           | This can occur on Node 22. Storage and persistence were verified on Node 22.16.0; it is separate from an application error.   |
+| Dependencies or `.env` are missing              | Run `./setup.sh` from the project root.                                                                                       |
+| A port is occupied                              | Stop the process you own or change the relevant port in `.env`. The launcher does not kill unrelated processes.               |
+| UI stays on **Connecting** or API requests fail | Check backend terminal output and `/api/health`; confirm the API port and Vite proxy agree.                                   |
+| UI shows **Local mode**                         | The backend has no Gemini key configured. Local analytics and suggestions still work.                                         |
+| AI wording is unavailable                       | Check key, model access, network and quota, then restart after configuration changes. The notice explains the local fallback. |
+| A monetary total is missing                     | Check that exactly one relevant financial field is recognizable and its heading explicitly specifies INR, lakh or crore.      |
+| The private token is missing or invalid         | Use the browser that retained the upload ID/token. There is no login-based recovery screen.                                   |
+| Upload is rejected                              | Check extension, UTF-8 encoding, unique headers, row shape, size and limits. Export spreadsheets to CSV UTF-8.                |
+| npm cannot reach its registry                   | Restore access, or use `NPM_CONFIG_OFFLINE=true ./setup.sh` only if all locked dependencies are already cached.               |
+| Browser tests cannot launch                     | Install Google Chrome; the supplied Playwright config uses channel `chrome`.                                                  |
 
-The previous Python runtime remains available in Git history. `data/samples/official/extract_sources.py` is an optional historical source-reproduction script, not an application dependency. `docs/MEASUREMENTS.json` records the old backend and does not measure this Node version.
+## Scope and limitations
 
-This is a local demonstration application. CSVs must be UTF-8 with one unique header row, at most 10 MB/50,000 rows/150 columns by default. No OCR, PDF/Excel input, unrestricted SQL, web research or arbitrary multi-dataset chat is offered. Source definitions still determine whether counts or financial periods are comparable. Suggestions identify checks, not proven causes. Private upload access depends on the browser's saved token; clearing browser storage removes that browser's access shortcut.
+This version is a local demonstration and analysis tool with a deliberately small workflow. Its implemented scope is CSV review, bounded questions, summaries and evidence-backed recommendations.
+
+- Analysis is performed within one Node process and the configured CSV limits. It is not a large-file warehouse or a verified hosted multi-user deployment.
+- Questions use one selected CSV. Only overview combines the three built-in examples; there is no arbitrary private-file join or cross-dataset chat.
+- No PDF/Excel input, OCR, map interface, source-registry screen or administrator publication workflow is exposed in the current UI.
+- Suggestions recommend investigations. The app does not measure causal policy effects, predict fraud or establish government scheme success.
+- Field aliases, personal-column detection and snapshot recognition are bounded rules. Ambiguous schemas or unfamiliar phrasing can require clarification or better source headings.
+- Source definitions still determine comparability. Annual flows, cumulative stocks, opening balances and overlapping totals must be prepared consistently.
+- Private access depends on saved tokens and local filesystem/browser protection. Accounts, recovery and a public private-upload directory are not implemented.
+- A frontend build produces static assets in `frontend/dist/`; production hosting, HTTPS and a production reverse proxy are not supplied by the development launcher.
+
+Possible extensions include stronger question-evaluation datasets, explicit source/period metadata and optional account-based private upload recovery. They are future work rather than claims about the current implementation.
+
+## A short project demonstration
+
+1. Start the app and show **Overview** with all three examples: explain that the figures are synthetic and use three source unit conventions.
+2. Open **Datasets**, review one example and explain its preview, indicators and quality checks.
+3. Open **AI Assistant** for that CSV. Ask for total expenditure, the highest-spending state and a year-wise trend. Show the filename and calculated evidence.
+4. Switch the dataset to demonstrate that the old conversation is cleared.
+5. Open **Suggestions** and explain one recommendation using its evidence and next step. Distinguish a low-utilization observation from an unproven explanation such as low awareness.
+6. Upload `example.csv` from this README. Show that generic numeric questions work and the missing score stays missing.
+
+A concise project explanation is: **“GovInsight turns a selected CSV into clear summaries, questions and practical checks. React provides four screens, Express performs validated local calculations, SQLite stores private upload metadata, and optional Gemini helps interpret questions and explain the evidence.”**
+
+## Further reading
+
+| Document                                 | Use it for                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [SIMPLE_API.md](SIMPLE_API.md)           | Active routes, request/response fields and limits.                                       |
+| [INTERVIEW_GUIDE.md](INTERVIEW_GUIDE.md) | Thirty questions and answers for project discussion.                                     |
+| [PROGRESS.md](PROGRESS.md)               | Actual implementation status, executed checks and recorded live-provider results.        |
+| [AGENTS.md](AGENTS.md)                   | Development rules and product scope.                                                     |
+| [data/SOURCES.md](data/SOURCES.md)       | Dataset originals, transformations, units, provenance and historical source limitations. |
+
+The earlier Python runtime is available in Git history. The optional `data/samples/official/extract_sources.py` reproduces retained source extracts; it is not needed to run this Node application. Third-party map assets retain their own attribution/license files even though the current interface does not display a map.

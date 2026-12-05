@@ -1,21 +1,20 @@
-import React, { useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { CheckCircle2, Lightbulb } from "lucide-react";
+import React from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight, Lightbulb } from "lucide-react";
 import { useWorkspace } from "./context";
 import { useResource } from "./useResource";
 import {
   Card,
   DatasetBadge,
   DatasetSelect,
+  Empty,
   ErrorBox,
   Loading,
   PageTitle,
 } from "./components";
 export default function Suggestions() {
-  const [params] = useSearchParams();
-  const [selected, setSelected] = useState(
-    params.get("dataset") || "sample:mgnrega",
-  );
+  const [params, setParams] = useSearchParams();
+  const selected = params.get("dataset") || "sample:mgnrega";
   const { selection } = useWorkspace();
   const { data, loading, error, retry } = useResource(
     "/workspace/suggestions",
@@ -25,8 +24,13 @@ export default function Suggestions() {
     <>
       <PageTitle
         title="Suggestions"
-        description="Practical checks based on the selected CSV."
-        action={<DatasetSelect value={selected} onChange={setSelected} />}
+        description="Up to 10 practical recommendations, with evidence and next steps from your CSV."
+        action={
+          <DatasetSelect
+            value={selected}
+            onChange={(id) => setParams({ dataset: id })}
+          />
+        }
       />
       <ErrorBox message={error} retry={retry} />
       {loading ? (
@@ -38,43 +42,83 @@ export default function Suggestions() {
               <strong>{data.dataset.name}</strong>
               <DatasetBadge isDemo={data.dataset.is_demo} />
               <span>
-                {data.suggestions.length} suggested check
+                {data.suggestions.length} recommendation
                 {data.suggestions.length === 1 ? "" : "s"}
               </span>
             </div>
-            <div className="suggestion-list">
+            <Card className="suggestion-intro">
+              <Lightbulb size={24} aria-hidden="true" />
+              <div>
+                <h2>Where to focus</h2>
+                <p>
+                  Start with the highest priorities. Low spending can signal a
+                  delivery or outreach gap; check the cause before choosing an
+                  intervention.
+                </p>
+                <span className="suggestion-source">
+                  Source: {data.dataset.filename}
+                </span>
+              </div>
+              <Link
+                className="button small"
+                to={`/datasets?dataset=${encodeURIComponent(selected)}`}
+              >
+                Review this CSV <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </Card>
+            {data.suggestions.length === 0 && (
+              <Empty
+                title="No recommendations available"
+                text="Review the CSV for usable figures, regions and reporting periods."
+              />
+            )}
+            <ol className="suggestion-list" aria-label="Recommendations">
               {data.suggestions.map((item, index) => (
-                <Card key={index} className="suggestion-card">
-                  <span className={`suggestion-icon ${item.priority}`}>
-                    {item.priority === "low" ? (
-                      <CheckCircle2 size={22} />
-                    ) : (
-                      <Lightbulb size={22} />
-                    )}
-                  </span>
-                  <div>
-                    <div className="suggestion-heading">
+                <li key={item.title}>
+                  <Card className="suggestion-card">
+                    <span
+                      className={`suggestion-icon ${item.priority}`}
+                      aria-hidden="true"
+                    >
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <div className="suggestion-content">
+                      <div className="suggestion-heading">
+                        {item.category && (
+                          <span className="suggestion-category">
+                            {item.category}
+                          </span>
+                        )}
+                        <span className={`priority ${item.priority}`}>
+                          {item.priority === "high"
+                            ? "Check first"
+                            : item.priority === "low"
+                              ? "Good to know"
+                              : "Review"}
+                        </span>
+                      </div>
                       <h2>{item.title}</h2>
-                      <span className={`priority ${item.priority}`}>
-                        {item.priority === "high"
-                          ? "Check first"
-                          : item.priority === "low"
-                            ? "Good to know"
-                            : "Review"}
-                      </span>
+                      <p>{item.detail}</p>
+                      <div className="evidence">
+                        <strong>Evidence from this CSV</strong>
+                        <span>{item.evidence}</span>
+                      </div>
+                      {item.action && (
+                        <div className="suggestion-action">
+                          <strong>Next step</strong>
+                          <p>{item.action}</p>
+                        </div>
+                      )}
                     </div>
-                    <p>{item.detail}</p>
-                    <div className="evidence">
-                      <strong>Evidence</strong>
-                      <span>{item.evidence}</span>
-                    </div>
-                  </div>
-                </Card>
+                  </Card>
+                </li>
               ))}
-            </div>
+            </ol>
             <p className="page-note">
-              Suggestions highlight what to check. Spending patterns alone do
-              not prove success, failure or wrongdoing.
+              Recommendations use only this CSV. Fewer than 10 appear when the
+              file supports fewer checks. Low utilization alone does not prove
+              low awareness; surveys, application counts and local feedback can
+              help establish the cause.
             </p>
           </>
         )
