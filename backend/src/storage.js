@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { createDocumentStore } from "./document-store.js";
 
 export function openStore(config) {
   if (config.dbPath !== ":memory:")
     fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
   fs.mkdirSync(path.join(config.dataDir, "uploads"), { recursive: true });
-  const db = new DatabaseSync(config.dbPath);
+  const db = new DatabaseSync(config.dbPath, { allowExtension: true });
   db.exec(
     "PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;",
   );
@@ -22,8 +23,10 @@ export function openStore(config) {
       )
       .get(),
   );
+  const documents = createDocumentStore(db, config);
   return {
     db,
+    documents,
     save(item) {
       db.prepare(
         "INSERT INTO workspace_uploads (id,tracking_token,filename,file_path,file_hash,metadata_json,created_at) VALUES (?,?,?,?,?,?,?)",

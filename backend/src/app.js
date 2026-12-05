@@ -31,6 +31,11 @@ export function createApp(options = {}) {
       llm_configured: Boolean(config.apiKey),
       runtime: "Node.js / Express",
       storage: "SQLite",
+      rag: {
+        vector_engine: store.documents.engine,
+        vector_version: store.documents.version,
+        embedding_model: config.embeddingModel,
+      },
     }),
   );
   app.use("/api/workspace", createWorkspaceRouter(config, store, options));

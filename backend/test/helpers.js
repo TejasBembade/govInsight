@@ -24,9 +24,16 @@ export async function fixture(run, options = {}) {
     });
     return { status: response.status, data: await response.json() };
   };
-  const upload = async (csv, name = "private.csv") => {
+  const upload = async (csv, name = "private.csv", documents = []) => {
     const form = new FormData();
     form.set("file", new Blob([csv], { type: "text/csv" }), name);
+    documents.forEach((doc) =>
+      form.append(
+        "documents",
+        new Blob([doc.buffer], { type: "application/pdf" }),
+        doc.name,
+      ),
+    );
     const response = await fetch(base + "/uploads", {
       method: "POST",
       body: form,

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "./context";
 import { api, columnLabel, errorText } from "./api";
+import { useResource } from "./useResource";
 import {
   Card,
   DatasetBadge,
@@ -43,6 +44,11 @@ function Result({ value }) {
 }
 function Chat({ dataset, onSwitch }) {
   const { selection, health } = useWorkspace();
+  const documents = useResource(
+    "/workspace/documents/list",
+    selection(dataset.id),
+  );
+  const documentCount = documents.data?.documents.length || 0;
   const [messages, setMessages] = useState([]),
     [question, setQuestion] = useState(""),
     [busy, setBusy] = useState(false),
@@ -86,6 +92,7 @@ function Chat({ dataset, onSwitch }) {
     "Summarize this dataset",
     "Are there missing values or duplicates?",
     "How many rows are there?",
+    ...(documentCount ? ["What are the eligibility criteria?"] : []),
   ];
   return (
     <>
@@ -96,7 +103,11 @@ function Chat({ dataset, onSwitch }) {
           </span>
           <div>
             <strong>{dataset.name}</strong>
-            <span>Answers use this CSV only.</span>
+            <span>
+              {documentCount
+                ? `This CSV + ${documentCount} supporting PDF${documentCount === 1 ? "" : "s"}.`
+                : "Answers use this CSV only."}
+            </span>
           </div>
           <DatasetBadge isDemo={dataset.is_demo} />
         </div>
@@ -126,6 +137,8 @@ function Chat({ dataset, onSwitch }) {
               <h2>What would you like to understand?</h2>
               <p>
                 Ask for a summary, totals, comparisons or data-quality checks.
+                {documentCount > 0 &&
+                  " Ask about scheme rules in the supporting PDFs too."}
               </p>
               <div className="prompt-list">
                 {prompts.map((prompt) => (
@@ -142,7 +155,13 @@ function Chat({ dataset, onSwitch }) {
                 {m.role === "user" ? "You" : "GovInsight"}
                 {m.role === "assistant" && (
                   <span>
-                    {m.llm_used ? "AI-assisted answer" : "Calculated from CSV"}
+                    {m.llm_used
+                      ? "AI-assisted answer"
+                      : m.answer_mode === "documents"
+                        ? "PDF evidence"
+                        : m.answer_mode === "combined"
+                          ? "CSV + PDF evidence"
+                          : "Calculated from CSV"}
                   </span>
                 )}
               </div>
@@ -150,9 +169,28 @@ function Chat({ dataset, onSwitch }) {
               {m.role === "assistant" && (
                 <>
                   <Result value={m.result} />
+                  {m.evidence?.length > 0 && (
+                    <details className="answer-result pdf-evidence">
+                      <summary>
+                        View PDF evidence ({m.evidence.length} passages)
+                      </summary>
+                      {m.evidence.map((chunk) => (
+                        <div className="pdf-passage" key={chunk.chunk_id}>
+                          <strong>
+                            [{chunk.citation_id}] {chunk.name} · Page{" "}
+                            {chunk.page}
+                          </strong>
+                          <blockquote>{chunk.text}</blockquote>
+                        </div>
+                      ))}
+                    </details>
+                  )}
                   {m.sources?.length > 0 && (
                     <div className="answer-source">
-                      Source: {m.sources.map((s) => s.name).join(", ")}
+                      Source:{" "}
+                      {m.sources
+                        .map((s) => s.name + (s.page ? ` · p. ${s.page}` : ""))
+                        .join(", ")}
                     </div>
                   )}
                   {m.notice && <p className="answer-notice">{m.notice}</p>}
@@ -161,7 +199,7 @@ function Chat({ dataset, onSwitch }) {
             </article>
           ))}
           {busy && (
-            <Loading text="Checking your CSV and preparing an answer…" />
+            <Loading text="Checking dataset evidence and preparing an answer…" />
           )}
           <div ref={bottom} />
         </div>
@@ -178,7 +216,11 @@ function Chat({ dataset, onSwitch }) {
             value={question}
             maxLength={2000}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask about the selected CSV…"
+            placeholder={
+              documentCount
+                ? "Ask about this CSV or its scheme documents…"
+                : "Ask about the selected CSV…"
+            }
           />
           <button
             className="button primary"
@@ -190,8 +232,12 @@ function Chat({ dataset, onSwitch }) {
         </form>
       </Card>
       <p className="page-note">
-        Numbers come from this CSV. Missing evidence stays unavailable.
-        Switching datasets starts a new conversation.
+        Calculated numbers come from this CSV; scheme explanations cite its
+        attached PDFs. Missing evidence stays unavailable. Switching datasets
+        starts a new conversation.{" "}
+        <Link to={`/datasets?dataset=${encodeURIComponent(dataset.id)}`}>
+          Manage supporting PDFs
+        </Link>
       </p>
     </>
   );

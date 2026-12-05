@@ -702,7 +702,13 @@ const numbers = (text) =>
       Number(v.replaceAll(",", "")),
     ),
   );
-export async function answerDataset(workspace, config, generate, body) {
+export async function answerDataset(
+  workspace,
+  config,
+  generate,
+  body,
+  options = {},
+) {
   const {
     dataset_id: id,
     tracking_token: token,
@@ -786,6 +792,7 @@ export async function answerDataset(workspace, config, generate, body) {
     (plan.column && sensitive.test(plan.column)) ||
     plan.filters.some((f) => sensitive.test(f.column));
   if (
+    options.explain !== false &&
     config.apiKey &&
     result &&
     !["preview", "distinct"].includes(plan.operation) &&

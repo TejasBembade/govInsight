@@ -2,6 +2,22 @@
 
 Updated 5 December 2026. The application now uses **React/Vite + Node.js/Express + SQLite**. The user requested a MERN-style conversion while allowing whichever storage avoids complexity; SQLite replaces MongoDB so there is no extra database service. Python is no longer required to run the app.
 
+## PDF RAG — 5 December 2026
+
+- Implemented the user's optional PDF request, superseding the previous CSV-only attachment restriction. The four tabs, three one-click examples, CSV preprocessing, financial analytics, dashboard and deterministic recommendations remain. Private uploaded datasets can have multiple supporting PDFs at creation or later from their review. Shared examples cannot be mutated.
+- Added PDF.js 6.5.438 for real selectable-text extraction in a bounded worker. Chunks preserve original physical page numbers, use 1,200 characters with 150-character overlap, and never cross pages. Per-dataset/file, size, page, extracted-text and chunk limits protect the local process; scans/invalid/encrypted PDFs report useful errors without discarding the CSV.
+- Added Gemini `RETRIEVAL_DOCUMENT` embeddings at upload, `RETRIEVAL_QUERY` embeddings at question time, normalized 768-dimensional float32 vectors and top-five cosine retrieval filtered to the authorized dataset/model. New document/chunk tables are additive in the existing SQLite database; old tables, private tokens and files are preserved. Duplicate PDF content is idempotent per dataset.
+- **Native compatibility verified:** Node **22.16.0**, built-in SQLite **3.49.1**, sqlite-vec **0.1.9** on macOS arm64. Native cosine search works through the current `node:sqlite` driver. The optional extension uses ordinary persisted BLOB columns; JavaScript cosine search reads exactly the same vectors if native loading/search fails or `RAG_VECTOR_SEARCH=javascript` is selected. Extension loading is disabled after initialization.
+- Added bounded CSV/document/combined question routing. Pure numerical questions retain the original assistant path. Combined answers keep the calculated CSV result and append separately cited PDF explanations. Document statements require retrieved passage IDs and exact supporting quotes; server-side checks verify citations/numerical literals and construct filenames/page references. These checks do not establish universal answer truth or entailment.
+- PDF text persists if Gemini is missing or indexing fails, with explicit retry and model-change reindex support. Query-embedding outages preserve combined CSV answers. Generation/citation failures show actual retrieved excerpts; missing/irrelevant evidence produces an availability or unsupported-answer message. All document endpoints and retrieval require the dataset's existing private token; no public PDF listing/download endpoint was added.
+- Updated the existing upload/review/chat design with optional multiple-PDF fields, ready/retry states, document/page source lines and expandable PDF evidence. Added external-processing disclosure: extracted PDF text goes to Gemini for embeddings, and retrieved passages go for generation; original files and vectors stay local. Updated README, SIMPLE_API, AGENTS and safe environment examples.
+- **Final verification:** **91 backend tests passed** (65 existing plus 26 PDF/vector/RAG regressions); **6 Chrome scenarios passed** against the final backend (all 4 existing plus 2 PDF workflows); **frontend production build passed** (2,074 modules, 2.17 seconds). A clean locked backend install passed in temporary storage using the npm cache (74 packages); all 30 README local links/heading anchors, new-module formatting and Git whitespace checks passed. Native and JavaScript searches return matching top-five rankings after restart; blocked native loading also falls back successfully. Tests cover actual extraction, blank-page citations, isolation, auth, routing, retries, model changes, bad citations/numbers, limits and provider failures. Browser tests use injected Gemini substitutes with real extraction/storage/retrieval; desktop/mobile screenshots were inspected.
+- **Live Gemini verification passed:** a temporary synthetic CSV/PDF indexed successfully through Gemini. A scheme question returned a supported answer citing the original PDF page; a combined question retained the exact **650 INR** CSV expenditure and appended page-cited scheme evidence, with `llm_used=true`. All synthetic checks used temporary storage, which was removed; existing user uploads/databases were not used as test fixtures. The live check is targeted evidence, not a universal accuracy claim.
+
+Run the full deterministic browser suite without touching the working database: `node backend/test/serve-ui.js`, then in a second terminal `E2E_BASE_URL=http://127.0.0.1:15173 E2E_RAG=1 npm --prefix frontend run test:e2e`. Ctrl+C cleans up the temporary services/data. Restart the normal backend to activate the new endpoints and additive SQLite tables; no manual migration or new service is required. PDFs need selectable text; OCR is outside this implementation.
+
+The entries below record earlier milestones and verification counts.
+
 ## README project guide — 5 December 2026
 
 - Rebuilt README as a complete, navigable explanation of the current project: setup, four screens, built-in datasets, CSV preparation, worked calculations, assistant planning/fallback, prioritized recommendations, architecture, storage/privacy, code structure, configuration, API, verification, troubleshooting and a presentation walkthrough.
@@ -23,7 +39,7 @@ The migration verification recorded below is historical; the counts above descri
 ## Completed
 
 - Preserved the four compact tabs: Overview, Datasets, AI Assistant and Suggestions.
-- CSV-only input and the three one-click synthetic examples remain unchanged.
+- CSV remains the numerical dataset input and the three one-click synthetic examples remain unchanged. Optional supporting PDFs are implemented above.
 - Replaced FastAPI/Pandas/SQLAlchemy runtime with Express, ordinary JavaScript calculations, Zod validation and Node's built-in SQLite API.
 - Ported strict CSV parsing, monetary normalization, missing/duplicate checks, weighted utilization, trends, generic summaries and deterministic suggestions.
 - Ported dataset-scoped questions, bounded Gemini planning, locally calculated evidence, numerical wording checks and provider-error fallback. Added an explicit guard against confusing synthetic examples with uploaded files after catching that mistake in a live response.
@@ -63,7 +79,7 @@ The application requires no Python, MongoDB service, login or demo import. The o
 
 ## Important behavior and limits
 
-- UTF-8 CSV only: one unique header row, up to 10 MB, 50,000 rows and 150 columns by default.
+- Numerical datasets use UTF-8 CSV: one unique header row, up to 10 MB, 50,000 rows and 150 columns by default. Each private dataset may also have up to five supporting PDFs.
 - Built-in examples are synthetic. Retained official data is not silently included in example analytics.
 - Uploads remain private. A matching token is required for review, overview, suggestions and questions. No public upload list or client-supplied filesystem paths exist.
 - Money converts only with explicit INR/lakh/crore headings. Allocation, sanction, release and expenditure remain distinct. Unknown units are disclosed. All-missing totals remain unavailable.

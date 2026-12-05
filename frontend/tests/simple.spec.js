@@ -15,7 +15,8 @@ test('four compact tabs, three one-click reviews, overview and suggestions',asyn
   await expect(page.getByRole('heading',{name:'CSV preview',exact:true})).toBeVisible();
  }
  expect(await page.getByLabel('CSV file').getAttribute('accept')).toContain('.csv');
- await expect(page.locator('input[type="file"]')).toHaveCount(1);
+ await expect(page.locator('input[type="file"]')).toHaveCount(2);
+ await expect(page.getByLabel('Supporting PDFs (optional)')).toHaveAttribute('multiple','');
  await page.getByRole('link',{name:'Suggestions',exact:true}).click();
  for(const example of [
   {id:'sample:mgnrega',name:'MGNREGA',filename:'synthetic_mgnrega.csv',state:'Uttar Pradesh',rate:/55(?:\.0+)?%/},

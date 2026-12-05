@@ -10,6 +10,7 @@ import {
 import { useWorkspace } from "./context";
 import { api, errorText, money, number, percent } from "./api";
 import { useResource } from "./useResource";
+import SupportingDocuments, { PdfField, pdfError } from "./Documents";
 import {
   Card,
   DatasetBadge,
@@ -134,6 +135,7 @@ export function ReviewPanel({ datasetId, onClose }) {
               <Table rows={data.preview || []} />
             </Card>
             <p className="page-note">{data.calculation_note}</p>
+            <SupportingDocuments datasetId={datasetId} />
           </>
         )
       )}
@@ -146,10 +148,12 @@ export default function Datasets() {
   const [params, setParams] = useSearchParams();
   const selected = params.get("dataset") || "";
   const [file, setFile] = useState(null),
+    [pdfs, setPdfs] = useState([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function upload(event) {
     event.preventDefault();
+    const formElement = event.currentTarget;
     if (!file || busy) return;
     setError("");
     if (!file.name.toLowerCase().endsWith(".csv")) {
@@ -160,16 +164,32 @@ export default function Datasets() {
       setError("Choose a CSV smaller than 10 MB.");
       return;
     }
+    const validation = pdfError(pdfs);
+    if (validation) {
+      setError(validation);
+      return;
+    }
     setBusy(true);
     const form = new FormData();
     form.append("file", file);
+    pdfs.forEach((pdf) => form.append("documents", pdf));
     try {
-      const { data } = await api.post("/workspace/uploads", form);
+      const { data } = await api.post("/workspace/uploads", form, {
+        timeout: 300000,
+      });
       addUpload(data);
       setParams({ dataset: data.id });
       setFile(null);
-      event.target.reset();
-      notify("CSV ready. Review it or ask a question.");
+      setPdfs([]);
+      formElement.reset();
+      setError(
+        (data.document_errors || [])
+          .map((item) => `${item.name}: ${item.detail}`)
+          .join(" "),
+      );
+      notify(
+        "CSV ready. Review it or ask a question. Supporting PDF status appears below.",
+      );
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -229,13 +249,23 @@ export default function Datasets() {
               accept=".csv,text/csv"
               onChange={(e) => setFile(e.target.files?.[0] || null)}
               required
+              disabled={busy}
             />
           </label>
+          <PdfField files={pdfs} onChange={setPdfs} disabled={busy} />
           <button className="button primary" disabled={!file || busy}>
-            {busy ? "Reading CSV…" : "Upload CSV"}
+            {busy
+              ? pdfs.length
+                ? "Reading and indexing…"
+                : "Reading CSV…"
+              : "Upload CSV"}
           </button>
         </form>
-        <p className="field-note">CSV only · up to 10 MB · no login needed</p>
+        <p className="field-note">
+          CSV up to 10 MB · optionally attach up to 5 PDFs, 10 MB each. PDF text
+          is sent to Gemini for indexing and answers. Without Gemini, PDFs are
+          saved for later indexing; CSV analysis works immediately.
+        </p>
       </Card>
       {uploads.length > 0 && (
         <Card title="Your CSV files">
