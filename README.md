@@ -1,18 +1,19 @@
 # GovInsight
 
-A compact CSV analytics app. Choose one of three examples or upload a CSV, review its contents, ask questions about that file, and get practical suggestions.
+A compact CSV analytics app built with **React, Node.js and Express**, using **SQLite** for simple local storage. Choose one of three examples or upload a CSV, review its contents, ask questions about that file, and get practical suggestions.
+
+This uses the React/Express/Node parts of MERN with SQLite in place of MongoDB. A single local database file suits the current upload metadata and avoids a separate database server, account or service.
 
 ## Start
 
-
-Requirements: Node.js 20.19+ or 22+, and Python 3.9–3.12 (3.12 recommended). The pinned data packages do not support Python 3.15.
+Requirements: **Node.js 22.13+ and npm**. The application needs no Python installation or MongoDB service.
 
 ```sh
 ./setup.sh
 ./run-local.sh
 ```
 
-Open **http://localhost:5173**. The three synthetic examples work immediately; no demo import or login is needed. Setup creates the Python virtual environment and `.env`, installs dependencies, and initializes SQLite. Existing configuration is preserved.
+Open **http://localhost:5173**. The three synthetic examples work immediately; no demo import or login is needed. Setup installs the locked backend/frontend npm dependencies, creates `.env` if absent, and initializes SQLite. Existing configuration and the Gemini key are preserved.
 
 ## Four tabs
 
@@ -47,7 +48,7 @@ Ask “What is the total Units?” or “What is the average Score?”. Numbers 
 
 ## How the assistant works
 
-The server opens exactly the chosen CSV. Known question patterns select a safe operation such as totals, averages, rankings, comparisons, trends or missing-value checks. For unfamiliar phrasing, Gemini can propose a structured plan using column metadata. Pydantic validates the operation, columns, filters and limits before Pandas calculates anything.
+The Express server opens exactly the chosen CSV. Known question patterns select a safe operation such as totals, averages, rankings, comparisons, trends or missing-value checks. For unfamiliar phrasing, Gemini can propose a structured plan using column metadata. Zod validates the operation, columns, filters and limits before ordinary JavaScript functions perform the calculations.
 
 The model never executes code or SQL. Grounded wording uses calculated evidence, and unsupported numerical additions are rejected in favor of the deterministic answer. Source filenames and calculation tables remain visible. Missing metrics or unavailable regions/periods produce an explanation or clarification. Exact duplicates are explicitly excluded, and cumulative/snapshot files use the latest period for overall comparisons.
 
@@ -60,7 +61,7 @@ The assistant does not send raw previews, entire datasets or personal row sample
 - Missing values are never replaced with zero or averages. Invalid numbers are excluded with a visible quality note. Exact duplicates do not inflate totals.
 - The built-ins are synthetic examples, not official government statistics.
 - Uploaded CSVs are stored separately as private submissions. A random tracking token permits review and questions from that browser; there is no public list of private uploads. Keep browser storage and tokens private.
-- Uploading a file never publishes it or modifies shared published financial records. Older protected publication APIs and previously stored data are retained for compatibility but are absent from the compact interface and public API documentation.
+- Uploading a file never publishes it or modifies previously published financial records. Existing SQLite tables, CSVs and private upload tokens are preserved. The retired Python publication/admin APIs are no longer served; the active API is the compact CSV workspace.
 
 Official source files and provenance remain available in [data/SOURCES.md](data/SOURCES.md). They are not automatically published or presented as example statistics.
 
@@ -75,15 +76,17 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 
 Never paste or commit your key. Without Gemini, numerical calculations and review/suggestions still work. Gemini supplies semantic interpretation and grounded wording; quota failures use a local fallback.
 
-SQLite is the default; `DATABASE_URL` remains configurable. MySQL requires its driver and has not been integration-tested. `BACKEND_PORT` and `FRONTEND_PORT` default to 8000 and 5173. Startup reports occupied ports without killing unrelated processes. Ctrl+C stops both owned services.
+SQLite uses Node's built-in `node:sqlite`, without an ORM or native npm driver. `DATABASE_URL=sqlite:///./data/govinsight.db` preserves the existing database location; `DATABASE_PATH` can override it. Other database engines are not configured in this version. Node 22 may print an experimental SQLite warning; tests and storage persistence have been checked on Node 22.16.0.
+
+`BACKEND_PORT` and `FRONTEND_PORT` default to 8000 and 5173. Startup reports occupied ports without killing unrelated processes. Ctrl+C stops both owned services. API health: http://127.0.0.1:8000/api/health. Install needs npm registry access, or a complete local npm cache with `NPM_CONFIG_OFFLINE=true ./setup.sh`.
 
 ## Verification
 
 ```sh
-backend/.venv/bin/python -m pytest -q
-(cd frontend && npm run build)
+npm --prefix backend test
+npm --prefix frontend run build
 # With the app running and Google Chrome installed:
-(cd frontend && npm run test:e2e)
+npm --prefix frontend run test:e2e
 ```
 
 Backend tests use temporary databases/storage and provider stubs; they do not spend API quota. Browser tests cover all four tabs, example reviews, CSV-only upload, private access, dataset selection and switching; assistant responses are stubbed for repeatability. Browser tests create private files named `csv-only-smoke-*` and never publish records.
@@ -92,12 +95,16 @@ See [PROGRESS.md](PROGRESS.md) for actual results, live Gemini checks and limits
 
 ## Structure and limits
 
-Frontend: React/Vite, JavaScript, Tailwind/CSS, Lucide, Recharts, Axios and React Router. Backend: FastAPI/Pydantic, SQLAlchemy/SQLite, Pandas/NumPy, RapidFuzz and optional Gemini REST.
+Frontend: React/Vite, JavaScript, Tailwind/CSS, Lucide, Recharts, Axios and React Router. Backend: Node.js/Express, Zod, SQLite, dotenv, CORS and optional Gemini REST. Tests use Node's built-in test runner and Playwright.
 
 - `frontend/src/`: four screens and small reusable components.
-- `backend/app/services/workspace.py`: safe CSV resolution, profiling, unit-aware summaries and suggestions.
-- `backend/app/services/ai/dataset_chat.py`: validated question planning, calculations and grounded answers.
-- `backend/app/routes/workspace*.py`: active upload/review/overview/chat APIs.
-- `backend/tests/`: calculations, privacy, ingestion compatibility and assistant regression checks.
+- `backend/src/csv.js`: strict CSV parsing, unit-aware calculations and quality checks.
+- `backend/src/workspace.js`: private dataset resolution, uploads and overview.
+- `backend/src/assistant.js` / `provider.js`: validated question planning and grounded answers.
+- `backend/src/routes.js`: active upload/review/overview/chat APIs.
+- `backend/src/storage.js`: SQLite metadata and read-only compatibility for old upload tokens.
+- `backend/test/`: calculations, privacy, parsing, persistence and assistant regression checks.
+
+The previous Python runtime remains available in Git history. `data/samples/official/extract_sources.py` is an optional historical source-reproduction script, not an application dependency. `docs/MEASUREMENTS.json` records the old backend and does not measure this Node version.
 
 This is a local demonstration application. CSVs must be UTF-8 with one unique header row, at most 10 MB/50,000 rows/150 columns by default. No OCR, PDF/Excel input, unrestricted SQL, web research or arbitrary multi-dataset chat is offered. Source definitions still determine whether counts or financial periods are comparable. Suggestions identify checks, not proven causes. Private upload access depends on the browser's saved token; clearing browser storage removes that browser's access shortcut.

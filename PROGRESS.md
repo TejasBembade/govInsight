@@ -1,65 +1,68 @@
 # GovInsight — current status
 
-Updated 5 December 2026. The application has been simplified around the user's latest request. The active interface has **four compact tabs** and accepts **CSV only**.
+Updated 5 December 2026. The application now uses **React/Vite + Node.js/Express + SQLite**. The user requested a MERN-style conversion while allowing whichever storage avoids complexity; SQLite replaces MongoDB so there is no extra database service. Python is no longer required to run the app.
 
 ## Completed
 
-- **Overview:** major financial totals, weighted utilization, state/dataset comparison, trends and available indicators. Generic CSVs show numeric summaries and category counts instead of invented financial KPIs.
-- **Datasets:** the three existing synthetic examples (MGNREGA, PMAY, Jal Jeevan Mission) have one-click review. A single CSV upload form immediately opens private review, original preview and quality checks. No source URL, description, login or approval step is needed for personal analysis.
-- **AI Assistant:** explicitly asks which dataset to use. Questions use only that CSV; uploaded files require their private tracking token. Dataset switching cancels pending requests and clears the conversation. Calculated evidence and source filenames are shown.
-- **Suggestions:** concise evidence-backed checks for the selected file, including missing entries, duplicates, invalid numbers, unknown units and financial patterns.
-- Removed the old map, scheme explorer, source registry, mode selector, administrator workspace and PDF/Excel input from the main interface. Removed unused frontend map dependencies and retired the previous browser scenarios.
-- Existing source files, official provenance and published database records are preserved. Older protected APIs remain hidden from public API documentation for compatibility; private workspace uploads never publish records.
-- README, API guide and the 30-question interview guide now describe the compact interface.
+- Preserved the four compact tabs: Overview, Datasets, AI Assistant and Suggestions.
+- CSV-only input and the three one-click synthetic examples remain unchanged.
+- Replaced FastAPI/Pandas/SQLAlchemy runtime with Express, ordinary JavaScript calculations, Zod validation and Node's built-in SQLite API.
+- Ported strict CSV parsing, monetary normalization, missing/duplicate checks, weighted utilization, trends, generic summaries and deterministic suggestions.
+- Ported dataset-scoped questions, bounded Gemini planning, locally calculated evidence, numerical wording checks and provider-error fallback. Added an explicit guard against confusing synthetic examples with uploaded files after catching that mistake in a live response.
+- Kept private uploads token-protected and unpublished. New metadata uses `workspace_uploads`; existing `dataset_submissions` tokens resolve through a read-only compatibility adapter.
+- Preserved all existing database tables, published financial/metric records, official provenance and original CSV files. Retired Python publication/admin APIs are no longer served by the compact Node application; their source remains in Git history.
+- Replaced setup/start scripts with Node-only startup. Existing `.env` and Gemini key are preserved. Startup checks occupied ports and Ctrl+C stops only the owned services.
+- Updated README, active API contract, development rules and the 30-question interview guide.
 
-## Verification
+## Executed verification for this Node version
 
-- **94 backend tests pass** (7.57 s in the final run). This includes 35 new workspace/selected-dataset tests plus 59 compatibility/security/calculation checks. Tests use temporary SQLite/storage and stub or disable the external provider.
-- **3 Chrome browser scenarios pass** (3.8 s in the final run): all four tabs, all three example reviews, overview dataset filtering, suggestions, mobile navigation/no horizontal overflow, real CSV upload/private review, required assistant selection, source-scoped chat UI, switching/reset, and PDF/Excel rejection. Assistant responses are stubbed in browser tests to avoid provider variability; numerical execution is tested separately on the backend.
-- **Frontend production build passed**, 2,073 modules; the map bundle is gone. Final recorded build: 2.09 s.
-- **Live Gemini financial answer passed:** selected PMAY example only; HTTP 200, `llm_used=true`, highest-state expenditure matched locally calculated evidence, correct filename citation; 3.14 s for that request.
-- **Live unfamiliar-schema planning passed:** a private synthetic CSV with Period/Area/Funding was interpreted into a validated trend of Funding by Period, filtered to Orchard. Local results were 10 in 2023 and 25 in 2024; an unrelated value of 999 was excluded. Units stayed unspecified rather than guessed. The final end-to-end workspace API request returned HTTP 200 and `llm_used=true` with those exact filtered values.
-- The unfamiliar-schema check caught model responses omitting required planning fields or exceeding the output limit. The schema/prompt now requires a complete plan, clamps presentation limits to 20, and still rejects unsupported operations/unknown columns. Regression coverage includes this limit handling.
-- Desktop/mobile screenshots were visually checked under ignored `frontend/test-results/`. Temporary browser/live-test uploads were then removed; existing published records and user files were preserved.
-- Startup and `.env` preserve the configured Gemini key. The key is not printed, exposed by the frontend or committed.
+- **46 Node backend tests passed.** Coverage includes parsing/limits, explicit INR/lakh/crore conversion, unavailable totals, duplicate exclusion, weighted utilization, percentage means, cumulative snapshots, generic files, selected-file isolation, private tokens, filters/follow-ups, generated plan bounds, personal-data exclusion, fabricated-number fallback, source-label safeguards, persistence and legacy metadata lookup. Tests use temporary storage and provider stubs or disable Gemini.
+- **3 Chrome browser scenarios passed** against Express: four tabs, three example reviews, overview/suggestion selection, mobile navigation/no horizontal overflow, actual upload/private review, required chat selection, source display, dataset switching and PDF/Excel rejection. Browser assistant responses are stubbed; backend execution and real provider calls are checked separately.
+- **Frontend production build passed:** 2,073 modules, 2.05 seconds in the recorded run.
+- **Node-only setup passed** using cached locked npm dependencies (`NPM_CONFIG_OFFLINE=true ./setup.sh`). Both backend and frontend were reinstalled successfully; the existing configuration was retained.
+- **Real Gemini financial question passed:** PMAY highest-expenditure state was Haryana with calculated evidence of 5,443,200,000 INR, correct CSV source, `llm_used=true` and correct example labeling after the fix.
+- **Real Gemini unfamiliar-schema planning passed:** a temporary private Period/Area/Funding CSV produced the Orchard trend 10 in 2023 and 25 in 2024. An unrelated 999 value was excluded, units remained unspecified, and `llm_used=true`.
+- **Preservation audit passed:** all records across 11 SQLite tables matched the saved baseline after cleanup, including 36 published financial records and 36 scheme metric records. All four existing private CSVs were reviewed successfully through Express with their original tokens. Only test-owned browser/live uploads were removed.
+- Checked shell syntax, Git whitespace, startup/shutdown and occupied-port reporting. The final app is running at http://localhost:5173 with health at http://127.0.0.1:8000/api/health.
 
-These are executed feature/integration checks, not a claim of universal language-model accuracy. The final running server is left on http://localhost:5173 with API on http://127.0.0.1:8000.
-
-## Important behavior
-
-- Examples are explicitly synthetic and remain available without loading demo data or modifying SQL records.
-- Uploaded CSVs remain private submissions. The browser stores the ID/token shortcut; there is no public private-file list. File paths cannot be supplied by clients.
-- Monetary conversion requires explicit INR/lakh/crore headings. Allocation, sanction, release and expenditure are distinct. Unknown units are disclosed, not guessed.
-- Missing values stay missing; all-missing totals are unavailable. Exact duplicates are explicitly excluded from calculations without rewriting original files.
-- Utilization uses matched known expenditure and strictly positive allocation. Percentage indicators use means. Overall cumulative/snapshot questions use the latest period.
-- Common questions use local matching; unfamiliar phrasing can use Gemini's structured planning. Pydantic validates fixed Pandas operations, column names, filters and bounds. Generated code/SQL is never executed.
-- Grounded wording receives calculated evidence, not raw CSV previews/personal row samples. Unsupported numerical additions fall back to the calculated answer. Raw preview output remains local to the authorized requester.
-- Unavailable regions, reporting periods or metrics produce an explanation/clarification instead of substituting overall or unrelated figures.
+These checks verify the exercised workflows; they do not establish universal language-model answer accuracy. Earlier Python test counts and `docs/MEASUREMENTS.json` describe the retired runtime, not this version.
 
 ## Run and check
+
+Requirements: Node.js 22.13+ and npm. Verified on Node 22.16.0. Node 22 may display an experimental warning for its built-in SQLite API.
 
 ```sh
 ./setup.sh
 ./run-local.sh
-```
 
-Open http://localhost:5173. The three examples are ready immediately. No login is required in the compact interface. Keep `.env` private and restart after key/configuration changes.
-
-```sh
-backend/.venv/bin/python -m pytest -q
-(cd frontend && npm run build)
+npm --prefix backend test
+npm --prefix frontend run build
 # App running; installed Google Chrome required:
-(cd frontend && npm run test:e2e)
+npm --prefix frontend run test:e2e
 ```
 
-Active API: SIMPLE_API.md. Backend analysis: `services/workspace.py`; dataset chat: `services/ai/dataset_chat.py`. The older `backend/demo.py` / `backend/measure.py` and `docs/MEASUREMENTS.json` describe the retained initial publication demonstration; they are not required for the current workspace.
+The application requires no Python, MongoDB service, login or demo import. The optional historical official-source extraction script is separate from startup. Install requires registry access or a complete npm cache. Configuration is in ignored `.env`; restart after changing it.
 
-## Limits
+## Important behavior and limits
 
-- Local single-worker application; default CSV limits: UTF-8, one unique header row, 10 MB, 50,000 rows and 150 columns. No PDF/Excel input or OCR in the interface.
-- The assistant offers bounded analytics rather than unrestricted SQL or arbitrary external knowledge. Ambiguous requests may need a column/period clarification. General language-model accuracy and future quotas are not guaranteed.
-- Source definitions still determine whether flows, stocks, regions and reporting periods are comparable. Suggestions recommend investigation, not causal conclusions.
-- Browser storage holds upload access shortcuts; clearing it removes those shortcuts. There is no account-based private-file recovery UI.
-- SQLite is verified; MySQL remains configurable but untested. Existing official datasets/provenance are retained separately and are not silently loaded as examples.
+- UTF-8 CSV only: one unique header row, up to 10 MB, 50,000 rows and 150 columns by default.
+- Built-in examples are synthetic. Retained official data is not silently included in example analytics.
+- Uploads remain private. A matching token is required for review, overview, suggestions and questions. No public upload list or client-supplied filesystem paths exist.
+- Money converts only with explicit INR/lakh/crore headings. Allocation, sanction, release and expenditure remain distinct. Unknown units are disclosed. All-missing totals remain unavailable.
+- Exact duplicate rows stay in the original file but are excluded from calculations. Utilization uses matched known expenditure and positive allocation. Percentage indicators use means; recognized cumulative/snapshot totals use the latest period.
+- Gemini plans select fixed operations, never generated code/SQL. Raw CSV previews and personal row samples are not sent externally. Unsupported numerical wording falls back to local results; ambiguous questions may need clarification.
+- Local single-process application, not a large-file warehouse or hosted multi-user service. SQLite is the only configured database engine. Browser storage holds private upload access shortcuts; clearing it removes those shortcuts.
+- Suggestions identify checks, not causal conclusions. Source definitions determine whether periods, flows and stock measurements are comparable.
 
-No known blocking defect remains in the verified four-tab workflow. Future work should preserve this scope and simplicity.
+## Feature-by-feature Git history
+
+The existing `main` history is preserved. The migration is developed on `feat/node-express-backend`, with actual focused commits:
+
+1. `6f3795a` — Express/SQLite foundation.
+2. `77b4565` — private CSV upload and unit-aware review.
+3. `fb90cd9` — overview analytics and evidence-backed suggestions.
+4. `0fc43a3` — dataset-scoped Gemini planning and answers.
+5. `4d81faa` — Node-only startup and retirement of the Python runtime.
+6. `11277ea` — generated-answer dataset origin safeguard.
+
+Documentation follows in its own commit. No original commit dates or published history have been rewritten.

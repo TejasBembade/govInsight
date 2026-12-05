@@ -1,23 +1,53 @@
-# Simplified CSV workspace API
+# CSV workspace API
 
-All endpoints `/api/workspace`. Four tabs: Overview, Datasets, AI Assistant, Suggestions. Only CSV upload. Three built-in synthetic examples remain identifiable as examples: `sample:mgnrega`, `sample:pmay`, `sample:jjm`. Personal uploads use `submission:<uuid>` plus private tracking token; they never change published analytics.
+Express serves `/api/workspace` and `GET /api/health`. Responses are JSON; failures use `{detail: string}`. The frontend contract is unchanged by the Node migration.
 
-GET `/catalog` -> array `{id,name,scheme,description,is_demo:true,row_count,filename}`. Names MGNREGA / PMAY / Jal Jeevan Mission; explicit synthetic label. No private upload listing.
+Three built-in synthetic IDs: `sample:mgnrega`, `sample:pmay`, `sample:jjm`. Private IDs are `submission:<32 hexadecimal characters>` and require `tracking_token` in the request body. No endpoint lists private uploads, accepts arbitrary file paths or publishes data.
 
-POST `/uploads` multipart `file` only -> `{id:'submission:<uuid>',tracking_token,name,filename,is_demo:false,row_count,created_at,review}`. Reject non-CSV, size/row limits and malformed CSV. Reuse existing Submission storage and profile; source URL not required since personal analysis remains private. Metadata persisted locally by frontend for private uploaded-file selector. Name original CSV filename. Preserve numbers/nulls and don't publish/import.
+| Method / path | Input | Result |
+| --- | --- | --- |
+| GET `/catalog` | None | Array of `{id,name,scheme,description,is_demo,row_count,column_count,filename}` for the three examples |
+| POST `/uploads` | Multipart field `file`, CSV only | HTTP 201: `{id,tracking_token,name,filename,is_demo:false,row_count,created_at,review}` |
+| POST `/review` | `{dataset_id,tracking_token?}` | Dataset review described below |
+| POST `/overview` | Same selection; `all-examples` also allowed here | Main totals, comparisons, trends and indicators |
+| POST `/suggestions` | Same selection | `{dataset,suggestions}` |
+| POST `/assistant` | Selection plus `{question,history?:[{role,content}]}` | Answer, source and deterministic calculation table |
 
-POST `/review` JSON `{dataset_id,tracking_token?}` -> review object:
-`{dataset:{id,name,filename,scheme,is_demo,row_count,column_count,description},quality:{missing_cells,duplicate_rows,complete_rows,issues:[string]},columns:[{name,type:'number'|'text',missing,unit?,min?,max?,mean?,sum?,count?}],preview:[original-row-object] (first8),summary:string,financial:{allocation,expenditure,released,utilization,unit:'INR',comparable_rows} | null,by_state:[{state,allocation,expenditure,utilization}],trend:[{year,allocation,expenditure}],metrics:[{name,value,unit,aggregation}],suggestions:[{title,detail,priority:'low'|'medium'|'high',evidence:string}],categories:[{column,values:[{label,count}]}]}`.
+Examples are explicitly synthetic. Uploads stay private and are not independently verified. File/row limits apply before saving: UTF-8 CSV, 10 MB, 50,000 rows, 150 unique columns by default. One multipart file is accepted. Missing selection returns 422; missing/wrong private token returns 403; invalid reference returns 404; rate/size limits return 429/413.
 
-POST `/overview` same selection JSON. `dataset_id:'all-examples'` allowed here only. Returns `{datasets:3,rows:36,columns:number,allocation,expenditure,released,utilization,by_dataset:[{name,rows,allocation,expenditure,utilization}],by_state:[],trend:[],metrics:[],quality:{missing_cells,duplicate_rows},selected_name,is_demo,scope_note}`. Single dataset computes from review, arbitrary CSV still shows rows/columns/quality and categorical/numerical summaries when no finance. May add `numeric_summary:[{column,sum,mean,unit}]` and `categories` for generic CSV chart.
+## Review
 
-POST `/suggestions` same selection -> `{dataset:{...},suggestions:[...]}`; frontend can simply use review.suggestions to save calls.
+```js
+{
+  dataset: {id,name,filename,scheme,is_demo,row_count,column_count,description},
+  quality: {missing_cells,duplicate_rows,complete_rows,analyzed_rows,invalid_numeric_values,issues},
+  columns: [{name,type,missing,unit,min,max,mean,sum,count}],
+  preview: [/* up to eight original rows; authorized requester only */],
+  summary,
+  financial: {allocation,sanctioned,released,expenditure,utilization,unit,comparable_rows}, // or null
+  by_state: [], trend: [], metrics: [], numeric_summary: [], categories: [],
+  suggestions: [{title,detail,priority,evidence}], calculation_note
+}
+```
 
-POST `/assistant` JSON `{dataset_id,tracking_token?,question,history:[{role:'user'|'assistant',content}]}` -> `{answer,kind:'dataset',llm_used,notice?,sources:[{name,dataset_id}],result?:{columns:[string],rows:[object],calculation?:string,unit?:string},followups:[string]}`. Dataset selection required (422 when missing). Never use another dataset for evidence. No arbitrary generated SQL/code. All stats computed deterministically on selected CSV. Unknown questions return clarification or evidence-unavailable. Existing Gemini key is configured; never log it or send raw CSV rows to provider.
+Monetary fields normalize to INR only with explicit INR/lakh/crore column units. Unknown units remain unspecified. Missing totals remain null; exact duplicates are excluded from calculations without rewriting the CSV. Utilization uses matched known expenditure and positive allocation. Percentage metrics use means and recognized cumulative snapshots use the latest period.
 
-Backend shared service file `app/services/workspace.py` exports:
-- `resolve_dataset(db, dataset_id, tracking_token=None) -> (pandas.DataFrame of original strings, metadata dict matching review.dataset)`; constant built-in samples; private token checked with hmac; statuses need not be published for owner-only analysis. No arbitrary file paths accepted.
-- `review_dataset(db,dataset_id,tracking_token=None) -> review dict above`
-- `numeric_columns(frame) -> (numeric pandas.DataFrame indexed same as frame, info dict keyed original column, each {'unit':str|null,'financial':bool,'missing':int})`. Parses currency/commas consistently, converts money ONLY when header explicitly says INR/lakh/crore; those converted series units are INR. Unknown money units remain source values with `unit:'unspecified'`. Preserve nulls; only treat column numeric when actual numeric evidence, no fabricated/imputed values. Reject nonfinite/extreme values. Percent in percentage points.
+## Overview
 
-Workspace agent owns `backend/app/services/workspace.py`, `backend/app/routes/workspace.py`; root owns `backend/app/services/ai/dataset_chat.py` and `backend/app/routes/workspace_chat.py` and main router registration. Frontend builds from this contract, removes old pages/imports/dependencies. Tests agent owns `backend/tests/test_workspace.py`, `backend/tests/test_dataset_chat.py`, `frontend/tests/simple.spec.js`; do not edit smoke.spec.js initially (root retires old scenarios).
+Returns `{datasets,rows,columns,allocation,sanctioned,expenditure,released,utilization,by_dataset,by_state,trend,metrics,quality,selected_name,is_demo,scope_note,numeric_summary,categories}`. Generic files without financial fields show numeric summaries and categories. `all-examples` never includes private uploads or retained official data.
+
+## Assistant
+
+Returns `{answer,kind:'dataset',llm_used,notice,sources:[{name,dataset_id}],result,followups}`. `result` can be null or `{columns,rows,calculation,unit?,metric?}`. Selection is required for every request. Questions are bounded to 2–2,000 characters; history to 12 messages. Uploads are limited to 30/hour and assistant requests to 20/minute per local request IP.
+
+`assistant.js` selects a fixed local operation, or validates a Gemini proposal with Zod. Supported operations: summary, aggregate, rank, trend, compare, missing, distinct, count, preview, utilization and clarify. Column names, filters, aggregation and output bounds are checked; no generated code or SQL is executed. Calculations use only the selected CSV. Gemini receives necessary schema metadata and nonpersonal calculated evidence; raw previews remain local. Provider errors fall back to local calculations or clarification.
+
+## Storage and implementation
+
+- `src/routes.js`: request validation, upload/rate limits and API handlers.
+- `src/csv.js`: strict parsing, null-preserving numeric conversion, grouping and profiling.
+- `src/workspace.js`: fixed examples and token-protected uploaded CSV resolution.
+- `src/storage.js`: SQLite `workspace_uploads` table and read-only legacy `dataset_submissions` lookup.
+- `src/assistant.js` / `src/provider.js`: bounded plans, deterministic execution and optional Gemini REST calls.
+
+Paths above are relative to `backend/`. Existing SQLite records/files are preserved. Retired Python publication/admin endpoints are no longer part of the running API.

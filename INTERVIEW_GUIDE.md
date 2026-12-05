@@ -8,13 +8,13 @@ Start with `./run-local.sh`. Review MGNREGA, PMAY or Jal Jeevan Mission in one c
 
 ## Implementation
 
-React/Vite and React Router provide four compact pages. Recharts plots backend results; Lucide supplies icons; Axios calls FastAPI. `workspace.py` reads CSV, checks shape/limits, identifies numeric columns, preserves missing values, detects duplicates and computes review/overview/suggestions. `dataset_chat.py` turns questions into validated Pandas operations, computes results, and optionally asks Gemini to explain the evidence. It does not execute generated Python or SQL.
+React/Vite and React Router provide four compact pages. Recharts plots backend results; Lucide supplies icons; Axios calls Express. `csv.js` parses CSV, checks shape/limits, identifies numeric columns, preserves missing values, detects duplicates and computes review/suggestions. `workspace.js` manages private uploads and overview. `assistant.js` turns questions into validated JavaScript operations, computes results, and optionally asks Gemini to explain the evidence. It does not execute generated code or SQL.
 
-SQLAlchemy initializes SQLite and persists private `Submission` records: filename, storage path, SHA-256, tracking token and profile metadata. Existing scheme/publication tables and protected compatibility APIs remain stored, but the current UI does not require approval or publish uploaded records. Private analyses are authenticated by their random per-upload capability token. The browser saves those access shortcuts locally.
+Node's built-in SQLite API persists private upload records: filename, storage path, SHA-256, tracking token and metadata. Existing scheme/publication tables remain untouched, and old private CSV tokens still work through a read-only adapter. The compact API does not publish uploads or expose the retired Python administrator/publication routes. Private analyses require the random per-upload capability token. The browser saves those access shortcuts locally.
 
 Money normalizes only when column headings explicitly specify INR/lakh/crore. Different financial stages are separate. Utilization uses the same rows for numerator and denominator, with known expenditure and positive allocation. Unknown units remain unspecified. Missing values stay null. Exact duplicates are excluded transparently. Percentage indicators use means rather than meaningless sums; cumulative/snapshot overall queries use the latest period.
 
-For familiar questions the assistant uses deterministic matching. For unfamiliar phrasing Gemini receives column metadata and proposes a structured plan. Pydantic validates fixed operations, existing columns, bounded filters and output limits. Pandas performs the calculations locally. A second optional model step produces concise wording from calculated evidence; unsupported numerical additions trigger the local answer. The UI always shows the selected source and can display calculation tables. Dataset changes cancel pending requests and discard the previous conversation.
+For familiar questions the assistant uses deterministic matching. For unfamiliar phrasing Gemini receives column metadata and proposes a structured plan. Zod validates fixed operations, existing columns, bounded filters and output limits. JavaScript performs the calculations locally. A second optional model step produces concise wording from calculated evidence; unsupported numerical additions trigger the local answer. The UI always shows the selected source and can display calculation tables. Dataset changes cancel pending requests and discard the previous conversation.
 
 ## Thirty questions and answers
 
@@ -26,9 +26,9 @@ For familiar questions the assistant uses deterministic matching. For unfamiliar
 
 4. **Are the example statistics official?** No. The three built-in examples are explicitly synthetic. Retained official source files have separate provenance and are not automatically published.
 
-5. **Why use Pandas?** It provides readable, deterministic parsing, filtering, grouping and statistics over the selected CSV, including private files not published to SQL tables.
+5. **Is this MERN?** It uses React, Express and Node with SQLite replacing MongoDB. This keeps one application language while avoiding a separate database server for a small local project.
 
-6. **What is SQL used for now?** SQLAlchemy persists upload metadata, profiles and private access tokens. Existing publication tables remain for compatibility; the compact UI does not change their totals.
+6. **What is SQL used for now?** SQLite stores upload metadata and private access tokens using prepared statements. CSV values are calculated locally in JavaScript. Existing publication tables are preserved without changing their totals.
 
 7. **Does uploading require login?** No. An upload gets a random tracking token, and that token authorizes access to its private analysis.
 
@@ -38,7 +38,7 @@ For familiar questions the assistant uses deterministic matching. For unfamiliar
 
 10. **What if browser storage is cleared?** The CSV remains on the server, but the browser loses its saved ID/token shortcut. The current UI has no account-based recovery system.
 
-11. **How are different headings understood?** Normalized aliases and RapidFuzz identify known financial/dimension fields. Other numeric columns are inferred from their actual parseable values, allowing generic CSV analysis.
+11. **How are different headings understood?** Normalized aliases identify known financial/dimension fields. Other numeric columns are inferred from their actual parseable values, allowing generic CSV analysis without a new schema for every file.
 
 12. **How are monetary units handled?** Explicit INR/lakh/crore headings determine conversion factors of 1, 100,000 and 10,000,000. Unknown units remain source values with an unspecified-unit warning.
 
@@ -66,7 +66,7 @@ For familiar questions the assistant uses deterministic matching. For unfamiliar
 
 24. **What does Gemini do?** It can interpret unfamiliar question phrasing into structured operations and write a concise explanation from calculated evidence.
 
-25. **Can Gemini execute arbitrary code or SQL?** No. Plans select from fixed operations and aggregations with validated columns, filters and limits. Python performs the actual calculation.
+25. **Can Gemini execute arbitrary code or SQL?** No. Plans select from fixed operations and aggregations with validated columns, filters and limits. Ordinary JavaScript functions perform the calculation; model output is never evaluated.
 
 26. **What is sent to the external model?** Necessary schema metadata, the user's question and nonpersonal calculated evidence. Raw previews, full datasets and personal row samples are not sent for planning/wording.
 
