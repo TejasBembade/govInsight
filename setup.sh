@@ -2,37 +2,23 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
-  echo 'Node.js 20.19+ (or 22+) and npm are required. Install them, then run ./setup.sh.' >&2
+  echo 'Node.js 22.13+ and npm are required. Install them, then run ./setup.sh.' >&2
   exit 1
 fi
-if [ ! -x backend/.venv/bin/python ]; then
-  task_python=''
-  for candidate in python3.12 python3.11 python3.10 python3.9 /usr/bin/python3 python3; do
-    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; sys.exit(not ((3,9) <= sys.version_info[:2] <= (3,12)))' 2>/dev/null; then
-      task_python="$candidate"
-      break
-    fi
-  done
-  if [ -z "$task_python" ]; then
-    echo 'Install Python 3.12 (recommended), 3.11, 3.10 or 3.9. Python 3.15 is not supported by these pinned data dependencies.' >&2
-    exit 1
-  fi
-  "$task_python" -m venv backend/.venv
-fi
-backend/.venv/bin/python -m pip install -r backend/requirements.txt
-(cd frontend && npm install)
-backend/.venv/bin/python - <<'PY'
-from pathlib import Path
-import secrets
-path = Path('.env')
-if not path.exists():
-    password = secrets.token_urlsafe(18)
-    content = Path('.env.example').read_text().replace('ADMIN_PASSWORD=\n', f'ADMIN_PASSWORD={password}\n').replace('SESSION_SECRET=\n', f'SESSION_SECRET={secrets.token_hex(32)}\n')
-    path.write_text(content)
-    path.chmod(0o600)
-    print('Private local configuration created in .env. Keep this file private.')
-else:
-    print('Existing .env preserved. Configure ADMIN_PASSWORD if blank.')
-PY
-PYTHONPATH=backend backend/.venv/bin/python -c 'from app.main import initialize_database; initialize_database()'
-echo 'Setup complete. Run ./run-local.sh. The three example CSVs are ready immediately.'
+node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 13)) { console.error("Install Node.js 22.13+ for built-in SQLite support."); process.exit(1); }'
+npm --prefix backend ci --no-audit --no-fund
+npm --prefix frontend ci --no-audit --no-fund
+node --input-type=module <<'JS'
+import fs from 'node:fs';
+if (!fs.existsSync('.env')) {
+  fs.copyFileSync('.env.example', '.env', fs.constants.COPYFILE_EXCL);
+  fs.chmodSync('.env', 0o600);
+  console.log('Created private .env. Add GEMINI_API_KEY for optional AI assistance.');
+} else {
+  console.log('Existing .env and API key preserved.');
+}
+const {createConfig} = await import('./backend/src/config.js');
+const {openStore} = await import('./backend/src/storage.js');
+openStore(createConfig()).close();
+console.log('Setup complete. Run ./run-local.sh. The three example CSVs are ready.');
+JS
