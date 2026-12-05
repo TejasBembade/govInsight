@@ -40,12 +40,10 @@ export function createApp(options = {}) {
   app.use((err, req, res, next) => {
     const status = err.status || 500;
     if (status === 500) console.error("Request failed:", err.name);
-    res
-      .status(status)
-      .json({
-        detail:
-          status === 500 ? "An unexpected server error occurred." : err.message,
-      });
+    res.status(status).json({
+      detail:
+        status === 500 ? "An unexpected server error occurred." : err.message,
+    });
   });
   app.locals.config = config;
   app.locals.store = store;
