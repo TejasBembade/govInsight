@@ -33,3 +33,19 @@ test('malformed input, references and oversized requests get useful errors',()=>
  assert.equal((await post('/review',{})).status,422);
  for(const id of ['../../.env','sample:missing','submission:bad','all-examples'])assert.equal((await post('/review',{dataset_id:id})).status,404);
 }));
+
+test('overview aggregates three real fixture schemas with correct units',()=>fixture(async({post})=>{
+ const result=await post('/overview',{dataset_id:'all-examples'});assert.equal(result.status,200);
+ assert.equal(result.data.rows,36);assert.equal(result.data.datasets,3);
+ assert.equal(result.data.allocation,234195000000);assert.equal(result.data.expenditure,175991550000);assert.equal(result.data.utilization,75.15);
+ assert.equal(result.data.by_dataset.length,3);assert.equal(result.data.by_state.length,6);
+}));
+test('private overview and suggestions cannot expose other uploads',()=>fixture(async({upload,post})=>{
+ const one=(await upload('State,FY,Budget Allocated (INR),Expenditure (INR)\nOdisha,2024-25,100,20\n')).data;
+ for(const endpoint of ['/overview','/suggestions']){
+  assert.equal((await post(endpoint,{dataset_id:one.id})).status,403);
+  const r=await post(endpoint,{dataset_id:one.id,tracking_token:one.tracking_token});assert.equal(r.status,200);
+  if(endpoint==='/overview'){assert.equal(r.data.expenditure,20);assert.equal(r.data.utilization,20);}
+  else assert.ok(r.data.suggestions.some(s=>s.title==='Review low fund utilization'));
+ }
+}));

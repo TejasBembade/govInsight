@@ -1,7 +1,7 @@
 import express from 'express';
 import {z} from 'zod';
 import {ApiError} from './errors.js';
-import {createWorkspace} from './workspace.js';
+import {createWorkspace,workspaceOverview} from './workspace.js';
 
 export const selectionSchema=z.object({dataset_id:z.string().min(1).max(100),tracking_token:z.string().max(150).optional()});
 export function validate(schema,input){
@@ -34,5 +34,7 @@ export function createWorkspaceRouter(config,store,options={}){
   res.status(201).json(workspace.upload(Buffer.from(await file.arrayBuffer()),file.name));
  });
  router.post('/review',(req,res)=>{const q=validate(selectionSchema,req.body);res.json(workspace.review(q.dataset_id,q.tracking_token));});
+ router.post('/overview',(req,res)=>{const q=validate(selectionSchema,req.body);res.json(workspaceOverview(workspace,q.dataset_id,q.tracking_token));});
+ router.post('/suggestions',(req,res)=>{const q=validate(selectionSchema,req.body);const r=workspace.review(q.dataset_id,q.tracking_token);res.json({dataset:r.dataset,suggestions:r.suggestions});});
  return router;
 }

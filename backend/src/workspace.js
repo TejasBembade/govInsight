@@ -47,3 +47,30 @@ export function createWorkspace(config,store){
   catalog(){return Object.keys(EXAMPLES).map(id=>resolve(id).metadata);},
  };
 }
+
+export function workspaceOverview(workspace,id,token){
+ const ids=id==='all-examples'?Object.keys(EXAMPLES):[id];
+ const reviews=ids.map(ref=>workspace.review(ref,token));
+ const total=field=>{const values=reviews.map(r=>r.financial?.[field]).filter(v=>v!=null);return values.length?Math.round(values.reduce((a,b)=>a+b,0)*100)/100:null;};
+ const merge=(key,label)=>{
+  const groups=new Map();
+  for(const r of reviews)for(const row of r[key]){
+   if(!groups.has(row[label]))groups.set(row[label],{[label]:row[label],allocation:null,sanctioned:null,released:null,expenditure:null,paired_allocation:null,paired_expenditure:null});
+   const group=groups.get(row[label]);
+   for(const field of ['allocation','sanctioned','released','expenditure','paired_allocation','paired_expenditure'])if(row[field]!=null)group[field]=(group[field]??0)+row[field];
+  }
+  return [...groups.values()].sort((a,b)=>a[label].localeCompare(b[label])).map(r=>{
+   const {paired_allocation,paired_expenditure,...rest}=r;
+   return {...rest,utilization:paired_allocation?Math.round(10000*paired_expenditure/paired_allocation)/100:null};
+  });
+ };
+ const examples=reviews.every(r=>r.dataset.is_demo),allocation=total('paired_allocation'),expenditure=total('paired_expenditure');
+ return {datasets:reviews.length,rows:reviews.reduce((s,r)=>s+r.dataset.row_count,0),columns:reviews.reduce((s,r)=>s+r.dataset.column_count,0),
+  allocation:total('allocation'),expenditure:total('expenditure'),released:total('released'),sanctioned:total('sanctioned'),
+  utilization:allocation?Math.round(10000*expenditure/allocation)/100:null,
+  by_dataset:reviews.map(r=>({name:r.dataset.name,rows:r.dataset.row_count,...r.financial})),by_state:merge('by_state','state'),trend:merge('trend','year'),
+  metrics:reviews.flatMap(r=>r.metrics.map(m=>({...m,dataset:r.dataset.name}))),quality:{missing_cells:reviews.reduce((s,r)=>s+r.quality.missing_cells,0),duplicate_rows:reviews.reduce((s,r)=>s+r.quality.duplicate_rows,0)},
+  selected_name:id==='all-examples'?'All three examples':reviews[0].dataset.name,is_demo:examples,
+  scope_note:examples?'Synthetic example data. These figures are not official government statistics.':'Private analysis of your uploaded CSV. Not published or independently verified.',
+  numeric_summary:reviews.length===1?reviews[0].numeric_summary:[],categories:reviews.length===1?reviews[0].categories:[]};
+}
